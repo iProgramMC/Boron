@@ -4,11 +4,11 @@
 
 Module name:
 	csect.h
-	
+
 Abstract:
 	This header defines the APIs for Boron OSDLL's
 	critical section object.
-	
+
 Author:
 	iProgramInCpp - 15 July 2025
 ***/
@@ -18,7 +18,7 @@ Author:
 #include "handle.h"
 
 // This structure must be handled as logically opaque by user code.
-typedef struct
+typedef struct _OS_CRITICAL_SECTION
 {
 	// Is it locked?
 	int Locked;

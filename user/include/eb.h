@@ -8,22 +8,32 @@ extern "C" {
 
 typedef struct _TEB
 {
+	struct _TEB* Self;
+
 	PPEB Peb;
-	
+
 	HANDLE SpareHandle;
-	
+
 	// More to define here such as TLS
 }
 TEB, *PTEB;
 
 // Get a pointer to the current TEB.
+PTEB OSGetCurrentTeb();
 PTEB OSDLLGetCurrentTeb();
 
 // Get a pointer to the current PEB.
+PPEB OSGetCurrentPeb();
 PPEB OSDLLGetCurrentPeb();
 
 // Gets the working directory of the process.
 HANDLE OSGetCurrentDirectory();
+
+// Acquires the PEB lock.  Note that this lock is NOT recursive.
+void OSDLLAcquirePebLock();
+
+// Releases the PEB lock.
+void OSDLLReleasePebLock();
 
 // Gets the working directory of the process, in path form.
 //

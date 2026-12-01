@@ -25,8 +25,8 @@ CALL 18, 4, OSFlushVirtualMemory
 CALL 19, 2, OSForkProcessInternal
 CALL 20, 4, OSFreeVirtualMemory
 CALL 21, 2, OSGetAlignmentFile
-CALL 22, 0, OSGetCurrentPeb
-CALL 23, 0, OSGetCurrentTeb
+CALL 22, 0, OSGetCurrentPebInternal
+CALL 23, 0, OSGetCurrentTebInternal
 CALL 24, 2, OSGetExitCodeProcess
 CALL 25, 2, OSGetLengthFile
 CALL 26, 3, OSGetMappedFileHandle

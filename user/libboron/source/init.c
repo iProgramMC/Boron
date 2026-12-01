@@ -898,6 +898,7 @@ static void OSDLLInitializeBasics()
 	InitializeListHead(&OSDllLoadQueue);
 	InitializeListHead(&OSDllsLoaded);
 	OSDLLAddSelfToDllList();
+	OSDLLInitializePebLock();
 }
 
 NO_RETURN HIDDEN

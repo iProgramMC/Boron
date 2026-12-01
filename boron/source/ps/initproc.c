@@ -321,7 +321,9 @@ void PsStartInitialProcess(UNUSED void* ContextUnused)
 	PEPROCESS OldAttached = PsSetAttachedProcess(Process);
 
 	PPEB PPeb = PebPtr;
+	PPeb->Self = PPeb;
 	PPeb->PebFreeSize = RegionSize;
+	PPeb->Lock = NULL;
 
 	// Copy the image name.
 	char* AfterPeb = (char*) PebPtr + sizeof(PEB);

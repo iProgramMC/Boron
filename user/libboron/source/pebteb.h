@@ -8,3 +8,6 @@ PTEB OSDLLCreateTebObject(PPEB Peb);
 
 // Creates a TEB for the current thread.
 BSTATUS OSDLLCreateTeb(PPEB Peb);
+
+// Initializes the PEB lock.
+void OSDLLInitializePebLock();

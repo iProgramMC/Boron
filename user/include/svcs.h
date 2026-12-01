@@ -107,9 +107,9 @@ BSTATUS OSFreeVirtualMemory(
 
 BSTATUS OSGetAlignmentFile(HANDLE Handle, size_t* AlignmentOut);
 
-void* OSGetCurrentPeb();
+void* OSGetCurrentPebInternal();
 
-void* OSGetCurrentTeb();
+void* OSGetCurrentTebInternal();
 
 BSTATUS OSGetExitCodeProcess(HANDLE ProcessHandle, int* ExitCodeOut);
 
