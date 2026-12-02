@@ -52,7 +52,7 @@ typedef union
 		uintptr_t Level4Index : 9;
 		uintptr_t SignExtension : 16;
 	};
-	
+
 	uintptr_t Long;
 }
 MMADDRESS_CONVERT;
@@ -133,23 +133,23 @@ struct KREGISTERS_tag
 {
 	// Old IPL
 	uint64_t OldIpl;
-	
+
 	//uint64_t rbp;
 	//uint64_t sfra; // stack frame return address
-	
+
 	uint64_t rbp;
-	
+
 	// Registers pushed by KiTrapCommon. Pushed in reverse order from how they're laid out.
 	uint64_t cr2;
 	uint64_t rdi, rsi;
 	uint64_t r15, r14, r13, r12, r11, r10, r9, r8;
 	uint64_t cs_dupl;
 	uint64_t rdx, rcx, rbx, rax;
-	
+
 	// Registers pushed by each trap handler
 	uint64_t IntNumber; // the interrupt vector
 	uint64_t ErrorCode; // only sometimes actually pushed by the CPU, if not, it's a zero
-	
+
 	// Registers pushed by the CPU when handling the interrupt.
 	uint64_t rip;
 	uint64_t cs;
@@ -169,6 +169,7 @@ KTHREAD_ARCH_CONTEXT;
 // IDT
 #define C_IDT_MAX_ENTRIES (0x100)
 
+#define INTV_DIVIDE_FLT (0x00)
 #define INTV_DBL_FAULT  (0x08)
 #define INTV_PROT_FAULT (0x0D)
 #define INTV_PAGE_FAULT (0x0E)

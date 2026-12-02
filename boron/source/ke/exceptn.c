@@ -13,6 +13,7 @@ Author:
 	iProgramInCpp - 2 December 2026
 ***/
 #include <ke.h>
+#include <string.h>
 
 #ifdef KeAddExceptionContext
 #undef KeAddExceptionContext
@@ -68,7 +69,7 @@ PKEXCEPTION_CONTEXT KeFinishExceptionContext(bool Failure)
 		KeCrash("IPL not lowered to previous level when exiting an exception handling context");
 	}
 
-	return 0;
+	return ExceptionContext;
 }
 
 NO_RETURN
@@ -79,6 +80,45 @@ void KeThrow(BSTATUS Status)
 
 	PKEXCEPTION_CONTEXT Context = KeFinishExceptionContext(true);
 	LONGJMP(Context->ResumeFrame);
+}
+
+NO_RETURN
+void KeThrowWithMessage(BSTATUS Status, const char* Format, ...)
+{
+	PKTHREAD Thread = KeGetCurrentThread();
+
+#ifdef DEBUG
+	char Buffer[512];
+	if (Format && Thread->ExceptionContextStack.Flink == &Thread->ExceptionContextStack)
+	{
+		va_list List;
+		va_start(List, Format);
+		vsnprintf(Buffer, sizeof Buffer, Format, List);
+		va_end(List);
+		Buffer[sizeof Buffer - 1] = 0;
+
+		KeCrash(
+			"Uncaught kernel mode exception %08x (%s)\nMessage: %s",
+			Thread->ExceptionStatus,
+			RtlGetStatusString(Thread->ExceptionStatus),
+			Buffer
+		);
+	}
+#else
+	// Format is unused here.
+	(void) Format;
+#endif
+
+	Thread->ExceptionStatus = Status;
+
+	PKEXCEPTION_CONTEXT Context = KeFinishExceptionContext(true);
+	LONGJMP(Context->ResumeFrame);
+}
+
+bool KeIsAnyoneHandlingExceptions()
+{
+	PKTHREAD Thread = KeGetCurrentThread();
+	return !IsListEmpty(&Thread->ExceptionContextStack);
 }
 
 #ifdef DEBUG

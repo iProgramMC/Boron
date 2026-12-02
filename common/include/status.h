@@ -104,6 +104,11 @@ enum
 	STATUS_PORT_CLOSED,         // The host closed the port before the client could connect to it.
 	STATUS_MESSAGE_TOO_LONG,    // The message cannot be created because the buffer is too long.
 
+	// CPU execution error codes
+	STATUS_INVALID_INSTRUCTION,      // The program has attempted to execute an invalid instruction.
+	STATUS_INTEGER_DIVISION_BY_ZERO, // The program has attempted to perform an integer division by zero.
+	STATUS_MULTIPLE_EXCEPTIONS,      // The program has run into an exception during the handling of another exception.
+
 	STATUS_MAX,
 
 	// Wait for object(s) error ranges

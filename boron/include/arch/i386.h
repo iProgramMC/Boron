@@ -4,11 +4,11 @@
 
 Module name:
 	arch/i386.h
-	
+
 Abstract:
 	This header file contains the constant definitions for
 	the i386 platform.
-	
+
 Author:
 	iProgramInCpp - 14 October 2025
 ***/
@@ -70,7 +70,7 @@ typedef union
 		uintptr_t Level1Index : 10;
 		uintptr_t Level2Index : 10;
 	};
-	
+
 	uintptr_t Long;
 }
 MMADDRESS_CONVERT;
@@ -162,14 +162,14 @@ struct KREGISTERS_tag
 	uint32_t Ebp;
 	uint32_t Sfra; // stack frame return address
 	uint32_t OldIpl;
-	
+
 	uint16_t Gs, Fs, Es, Ds;
 	uint32_t Edx, Ecx, Eax;
-	
+
 	// Registers pushed by each trap handler
 	uint32_t IntNumber;
 	uint32_t ErrorCode;
-	
+
 	// Registers pushed by the CPU when handling the interrupt
 	uint32_t Eip;
 	uint32_t Cs;
@@ -192,6 +192,7 @@ KTHREAD_ARCH_CONTEXT;
 // IDT
 #define C_IDT_MAX_ENTRIES (0x100)
 
+#define INTV_DIVIDE_FLT (0x00)
 #define INTV_DBL_FAULT  (0x08)
 #define INTV_PROT_FAULT (0x0D)
 #define INTV_PAGE_FAULT (0x0E)
@@ -282,7 +283,7 @@ typedef union KGDT_ENTRY_tag
 		uint64_t Base2  : 16;
 	}
 	PACKED;
-	
+
 	uint64_t Entry;
 }
 PACKED
@@ -302,7 +303,7 @@ typedef struct
 {
 	KGDT Gdt;
 	KTSS Tss;
-	
+
 	uint8_t InterruptQueue[KE_MAX_QUEUED_INTERRUPTS];
 	uint8_t InterruptQueuePlace;
 }

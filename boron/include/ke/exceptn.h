@@ -56,36 +56,76 @@ KEXCEPTION_CONTEXT, *PKEXCEPTION_CONTEXT;
 // - SETJMP returns 1, so shortcircuiting prevents KeAddExceptionContext from running.
 // - Then the CATCH branches execute.
 //
-#define TRY                                                    \
-	KEXCEPTION_CONTEXT ExceptionContext_##__LINE__;            \
-	if ((!SETJMP(ExceptionContext_##__LINE__.ResumeFrame) &&   \
-		KeAddExceptionContext(&ExceptionContext##__LINE__))    \
-	{                                                          \
+// PROGRAMMING NOTE: Uncaught exceptions are ignored, not forwarded or sent to crash.
+// This isn't FULLY intentional, but I'm still thinking of a better solution.
+// Try-catch statements MUST end with OR_RETHROW unless it's impossible for exceptions
+// to be thrown, other than the expected ones.
+//
+#define __KE_CAT_IMPL(a, b) a ## b
+#define __KE_CAT(a, b) __KE_CAT_IMPL(a, b)
+#define TRYL(Line)                                                    \
+	KEXCEPTION_CONTEXT __KE_CAT(__KiExceptionContext, Line);          \
+	if (!SETJMP(__KE_CAT(__KiExceptionContext, Line).ResumeFrame) &&  \
+		KeAddExceptionContext(&__KE_CAT(__KiExceptionContext, Line))) \
+	{
+#define TRY TRYL(__LINE__)
 
 //
-// The implementation of the TRY_END statement.
-//
-#define TRY_END                          \
-		KeFinishExceptionContext(false); \
-	}
-
-//
-// The implementation of the CATCH_STATUS statement.
+// The implementation of the CATCH_CODE statement.  It checks if the exception
+// thrown is of a particular type.
 //
 #define CATCH_STATUS(StatusCode)                                    \
-	else if (KeGetCurrentThread()->ExceptionStatus == (StatusCode)) \
+		KeFinishExceptionContext(false);                            \
+	}                                                               \
+	else if (KeGetCurrentThread()->ExceptionStatus == (StatusCode))
 
 //
-// The implementation of the CATCH statement.
+// The CATCH statement, which represents a catch-all block.
 //
-#define CATCH \
+#define CATCH                            \
+		KeFinishExceptionContext(false); \
+	}                                    \
 	else
+
+//
+// OR_CATCH_STATUS allows for the chaining of multiple CATCH_CODE statements.
+//
+#define OR_CATCH_STATUS(StatusCode) \
+	else if (KeGetCurrentThread()->ExceptionStatus == (StatusCode))
+
+//
+// OR_CATCH allows for the addition of a CATCH statement after a CATCH_CODE
+// statement, or a chain of CATCH_STATUS / OR_CATCH_STATUS statements.
+//
+#define OR_CATCH else
+
+//
+// OR_RETHROW allows for the rethrowing of exceptions that haven't been handled.
+//
+#define OR_RETHROW else { \
+	KeThrowWithMessage(KeGetCurrentThread()->ExceptionStatus, "Rethrow from %s:%d", __FILE__, __LINE__); \
+}
 
 //
 // Throws an exception and returns to the site of the last try/catch block.
 //
 NO_RETURN
 void KeThrow(BSTATUS Status);
+
+//
+// Throws an exception with an additional message.
+//
+#ifdef DEBUG
+NO_RETURN
+void KeThrowWithMessage(BSTATUS Status, const char* Format, ...);
+#else
+#define KeThrowWithMessage(Status, Format, ...) KeThrow(Status)
+#endif
+
+//
+// Checks if the exception stack has any items.
+//
+bool KeIsAnyoneHandlingExceptions();
 
 //
 // Internal functions used to aid in the implementation of safe

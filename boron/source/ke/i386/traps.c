@@ -4,11 +4,11 @@
 
 Module name:
 	ke/i386/traps.c
-	
+
 Abstract:
 	This header file implements support for the IDT (Interrupt
 	Dispatch Table).
-	
+
 Author:
 	iProgramInCpp - 28 October 2025
 ***/
@@ -78,27 +78,27 @@ static void KiLoadInterruptVector(PKIDT Idt, int Vector, KiInterruptVector Handl
 {
 	PKIDT_ENTRY Entry = &Idt->Entries[Vector];
 	memset(Entry, 0, sizeof * Entry);
-	
+
 	uintptr_t HandlerAddr = (uintptr_t) Handler;
-	
+
 	Entry->OffsetLow  = HandlerAddr & 0xFFFF;
 	Entry->OffsetHigh = HandlerAddr >> 16;
-	
+
 	// The code segment that the interrupt handler will run in.
 	Entry->SegmentSel = SEG_RING_0_CODE;
-	
+
 	// Ist = 0 means the stack is not switched when the interrupt keeps the CPL the same.
 	// The IST should only be used in case of a fatal exception, such as a double fault.
 	Entry->IST = 0;
-	
+
 	// The ring that the interrupt can be called from. It's usually 0 (so you can't fake
 	// an exception from user mode), however, it can be set to 3 for userspace system calls.
 	// Usually we use `syscall` or `sysenter` for that, though.
 	Entry->DPL = 0;
-	
+
 	// This is an interrupt gate.
 	Entry->GateType = 0xE;
-	
+
 	// The entry is present.
 	Entry->Present = true;
 }
@@ -106,15 +106,15 @@ static void KiLoadInterruptVector(PKIDT Idt, int Vector, KiInterruptVector Handl
 int KiTryEnterHardwareInterrupt(int IntNum)
 {
 	PKPRCB Prcb = KeGetCurrentPRCB();
-	
+
 	PKIPL IplPtr = &Prcb->Ipl;
-	
+
 	// grab old IPL
 	int OldIpl = (int) *IplPtr;
-	
+
 	// figure out the new IPL
 	int NewIpl = KiTrapIplList[IntNum];
-	
+
 	// Check if this is a lower priority interrupt than our current IPL.
 	if (NewIpl != -1)
 	{
@@ -122,10 +122,10 @@ int KiTryEnterHardwareInterrupt(int IntNum)
 		if (OldIpl >= NewIpl && IntNum >= 0x20)
 		{
 			DbgPrint("Deferring int %d for later.  TriedIpl: %d  CurrIpl: %d", IntNum, NewIpl, OldIpl);
-			
+
 			if (IntNum == PIC_INTERRUPT_BASE)
 				KeCrash("Timer tick triggered twice??");
-		
+
 			// Trying to get interrupted by a masked interrupt? No problem, enqueue
 			// this interrupt onto our queue and simply return.
 			if (Prcb->ArchData.InterruptQueuePlace >= KE_MAX_QUEUED_INTERRUPTS)
@@ -137,20 +137,20 @@ int KiTryEnterHardwareInterrupt(int IntNum)
 				);
 				return -1;
 			}
-			
+
 			Prcb->ArchData.InterruptQueue[Prcb->ArchData.InterruptQueuePlace++] = IntNum;
 			return -1;
 		}
-		
+
 		*IplPtr = NewIpl; // specific to Amd64
 	}
-	
+
 	// now that we've setup the hardware interrupt stuff, enable interrupts.
 	// we couldn't have done that before because the CPU would think that we're
 	// in a low IPL thing meanwhile we're not..
 	if (NewIpl != -1 && NewIpl < IPL_CLOCK)
 		ENABLE_INTERRUPTS();
-	
+
 	return OldIpl;
 }
 
@@ -160,7 +160,7 @@ void KiExitHardwareInterrupt(PKREGISTERS Registers)
 	PKPRCB Prcb = KeGetCurrentPRCB();
 	int OldIpl = Registers->OldIpl;
 	Prcb->Ipl = OldIpl;
-	
+
 	// Check if there are any interrupts we still need to de-queue.
 	// Note that we don't scan using a for loop, because this could change.
 	while (Prcb->ArchData.InterruptQueuePlace != 0)
@@ -169,7 +169,7 @@ void KiExitHardwareInterrupt(PKREGISTERS Registers)
 		DbgPrint("Calling enqueued software interrupt %d", Vector);
 		KiCallSoftwareInterrupt(Vector);
 	}
-	
+
 	// Check if the current thread is terminated and we are about to
 	// return to user mode.
 	PKTHREAD CurrentThread = KeGetCurrentThread();
@@ -180,7 +180,7 @@ void KiExitHardwareInterrupt(PKREGISTERS Registers)
 	{
 		KiTerminateUserModeThread(CurrentThread->IncrementTerminated);
 	}
-	
+
 	// Note: safe to call here because KiDispatchSoftwareInterrupts
 	// preserves interrupt disable state across a call to it
 	if (Prcb->PendingSoftInterrupts >> OldIpl)
@@ -215,6 +215,12 @@ PKREGISTERS KiHandleProtectionFault(PKREGISTERS Regs)
 	return Regs;
 }
 
+PKREGISTERS KiHandleDivisionFault(PKREGISTERS Regs)
+{
+	KeOnIntegerDivisionByZero(Regs);
+	return Regs;
+}
+
 PKREGISTERS KiHandleUndefinedInstructionFault(PKREGISTERS Regs)
 {
 	KeOnUndefinedInstruction(Regs);
@@ -236,22 +242,24 @@ void KiSetupIdt()
 {
 	KiIdtDescriptor.Base  = &KiIdt;
 	KiIdtDescriptor.Limit = sizeof(KiIdt) - 1;
-	
+
 	for (int i = 0; i < 0x100; i++)
 	{
 		KiLoadInterruptVector(&KiIdt, i, KiTrapList[i]);
-		
+
 		KiTrapIplList[i]  = IPL_NOINTS;
 		KiTrapCallList[i] = KiTrapUnknownHandler;
 	}
-	
+
 	KeRegisterInterrupt(INTV_DBL_FAULT,  KiHandleDoubleFault);
 	KeRegisterInterrupt(INTV_PROT_FAULT, KiHandleProtectionFault);
 	KeRegisterInterrupt(INTV_PAGE_FAULT, KiHandlePageFault);
+	KeRegisterInterrupt(INTV_DIVIDE_FLT, KiHandleDivisionFault);
 	KeRegisterInterrupt(INTV_SYSTEMCALL, KiSystemServiceHandler);
 	KeSetInterruptIPL(INTV_DBL_FAULT,  IPL_NOINTS);
 	KeSetInterruptIPL(INTV_PROT_FAULT, IPL_NOINTS);
 	KeSetInterruptIPL(INTV_PAGE_FAULT, IPL_UNDEFINED);
+	KeSetInterruptIPL(INTV_DIVIDE_FLT, IPL_UNDEFINED);
 	KeSetInterruptIPL(INTV_SYSTEMCALL, IPL_UNDEFINED);
 	KiSetInterruptDPL(&KiIdt, INTV_SYSTEMCALL, 3);
 }

@@ -4,11 +4,11 @@
 
 Module name:
 	ke/amd64/traps.c
-	
+
 Abstract:
 	This header file implements support for the IDT (Interrupt
 	Dispatch Table).
-	
+
 Author:
 	iProgramInCpp - 28 October 2023
 ***/
@@ -74,27 +74,27 @@ static void KiLoadInterruptVector(PKIDT Idt, int Vector, KiInterruptVector Handl
 {
 	PKIDT_ENTRY Entry = &Idt->Entries[Vector];
 	memset(Entry, 0, sizeof * Entry);
-	
+
 	uintptr_t HandlerAddr = (uintptr_t) Handler;
-	
+
 	Entry->OffsetLow  = HandlerAddr & 0xFFFF;
 	Entry->OffsetHigh = HandlerAddr >> 16;
-	
+
 	// The code segment that the interrupt handler will run in.
 	Entry->SegmentSel = SEG_RING_0_CODE;
-	
+
 	// Ist = 0 means the stack is not switched when the interrupt keeps the CPL the same.
 	// The IST should only be used in case of a fatal exception, such as a double fault.
 	Entry->IST = 0;
-	
+
 	// The ring that the interrupt can be called from. It's usually 0 (so you can't fake
 	// an exception from user mode), however, it can be set to 3 for userspace system calls.
 	// Usually we use `syscall` or `sysenter` for that, though.
 	Entry->DPL = 0;
-	
+
 	// This is an interrupt gate.
 	Entry->GateType = 0xE;
-	
+
 	// The entry is present.
 	Entry->Present = true;
 }
@@ -102,44 +102,44 @@ static void KiLoadInterruptVector(PKIDT Idt, int Vector, KiInterruptVector Handl
 int KiEnterHardwareInterrupt(int NewIpl)
 {
 	PKPRCB Prcb = KeGetCurrentPRCB();
-	
+
 	PKIPL IplPtr = &Prcb->Ipl;
-	
+
 	// grab old IPL
 	int OldIpl = (int) *IplPtr;
-	
+
 	// set new IPL, if not marked as "don't override"
 	if (NewIpl != -1)
 	{
 		*IplPtr = NewIpl; // specific to Amd64
-		
+
 		if (OldIpl > NewIpl)
 			// uh oh!
 			KeCrash("KiEnterHardwareInterrupt: Old IPL of %d was higher than current IPL of %d.", OldIpl, NewIpl);
-		
+
 		KeOnUpdateIPL(NewIpl, OldIpl);
 	}
-	
+
 	// now that we've setup the hardware interrupt stuff, enable interrupts.
 	// we couldn't have done that before because the CPU would think that we're
 	// in a low IPL thing meanwhile we're not..
 	ENABLE_INTERRUPTS();
-	
+
 	return OldIpl;
 }
 
 void KiExitHardwareInterrupt(PKREGISTERS Registers)
 {
 	DISABLE_INTERRUPTS();
-	
+
 	int OldIpl = Registers->OldIpl;
-	
+
 	PKPRCB Prcb = KeGetCurrentPRCB();
-	
+
 	KIPL PrevIpl = Prcb->Ipl;
 	Prcb->Ipl = OldIpl;
 	KeOnUpdateIPL(OldIpl, PrevIpl);
-	
+
 	// Check if the current thread is terminated and we are about to
 	// return to user mode.
 	if (KeGetCurrentThread()->PendingTermination &&
@@ -148,7 +148,7 @@ void KiExitHardwareInterrupt(PKREGISTERS Registers)
 	{
 		KiTerminateUserModeThread(KeGetCurrentThread()->IncrementTerminated);
 	}
-	
+
 	// Note: safe to call here because KiDispatchSoftwareInterrupts
 	// preserves interrupt disable state across a call to it
 	if (Prcb->PendingSoftInterrupts >> OldIpl)
@@ -183,6 +183,12 @@ PKREGISTERS KiHandleProtectionFault(PKREGISTERS Regs)
 	return Regs;
 }
 
+PKREGISTERS KiHandleDivisionFault(PKREGISTERS Regs)
+{
+	KeOnIntegerDivisionByZero(Regs);
+	return Regs;
+}
+
 PKREGISTERS KiHandleUndefinedInstructionFault(PKREGISTERS Regs)
 {
 	KeOnUndefinedInstruction(Regs);
@@ -207,26 +213,28 @@ void KiSetupIdt()
 {
 	KiIdtDescriptor.Base  = &KiIdt;
 	KiIdtDescriptor.Limit = sizeof(KiIdt) - 1;
-	
+
 	for (int i = 0; i < 0x100; i++)
 	{
 		KiLoadInterruptVector(&KiIdt, i, KiTrapList[i]);
-		
+
 		KiTrapIplList[i]  = IPL_NOINTS;
 		KiTrapCallList[i] = KiTrapUnknownHandler;
 	}
-	
+
 	for (int i = 0; i < IPL_COUNT; i++)
 	{
 		KepIplVectors[i] = i * 0x10;
 	}
-	
+
 	KeRegisterInterrupt(INTV_DBL_FAULT,  KiHandleDoubleFault);
 	KeRegisterInterrupt(INTV_PROT_FAULT, KiHandleProtectionFault);
 	KeRegisterInterrupt(INTV_PAGE_FAULT, KiHandlePageFault);
-	KeSetInterruptIPL(INTV_DBL_FAULT,  IPL_NOINTS);
-	KeSetInterruptIPL(INTV_PROT_FAULT, IPL_NOINTS);
+	KeRegisterInterrupt(INTV_DIVIDE_FLT, KiHandleDivisionFault);
+	KeSetInterruptIPL(INTV_DBL_FAULT,  IPL_UNDEFINED);
+	KeSetInterruptIPL(INTV_PROT_FAULT, IPL_UNDEFINED);
 	KeSetInterruptIPL(INTV_PAGE_FAULT, IPL_UNDEFINED);
+	KeSetInterruptIPL(INTV_DIVIDE_FLT, IPL_UNDEFINED);
 }
 
 // NOTE: This works fine on AMD64 because we can reprogram the IOAPIC
@@ -236,14 +244,14 @@ static int KiAllocateInterruptVector(KIPL Ipl)
 {
 	if (Ipl < 0 || Ipl > IPL_NOINTS)
 		return -1;
-	
+
 	if (KepIplVectors[Ipl] >= (Ipl + 1) * 0x10)
 		// We return -1 instead of crashing so that device drivers
 		// can opt for different IPLs in case one doesn't work
 		return -1;
-	
+
 	int Vector = KepIplVectors[Ipl]++;
-	
+
 	// Set the IPL that we expect to run at
 	KiTrapIplList[Vector] = Ipl;
 	return Vector;

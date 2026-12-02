@@ -4,17 +4,26 @@
 
 Module name:
 	ke/except.c
-	
+
 Abstract:
 	This module implements the kernel side exception
 	handlers.
-	
+
 Author:
 	iProgramInCpp - 13 October 2023
 ***/
 
 #include "ki.h"
 #include <mm.h>
+
+#ifdef TARGET_ARM
+
+// Since ARM uses separate exception stacks, we MUST either return where we came,
+// or crash inside the exception handler.  This is because we don't (yet) have a
+// way to reset the exception stack on ARM to its prior state, other than returning.
+#define MUST_RETURN_FROM_HANDLER
+
+#endif
 
 #if defined TARGET_AMD64
 
@@ -24,6 +33,8 @@ Author:
 	UNUSED uint64_t FaultMode    = TrapFrame->ErrorCode; \
 	UNUSED int Vector = (int)TrapFrame->IntNumber
 
+#define KI_EXCEPTION_HANDLER_INIT_PAGE_FAULT() KI_EXCEPTION_HANDLER_INIT()
+
 #elif defined TARGET_I386
 
 #define KI_EXCEPTION_HANDLER_INIT() \
@@ -32,10 +43,16 @@ Author:
 	UNUSED uint64_t FaultMode    = TrapFrame->ErrorCode; \
 	UNUSED int Vector = TrapFrame->IntNumber
 
+#define KI_EXCEPTION_HANDLER_INIT_PAGE_FAULT() KI_EXCEPTION_HANDLER_INIT()
+
 #elif defined TARGET_ARM
 
 // TODO: an actual vector number
 #define KI_EXCEPTION_HANDLER_INIT() \
+	UNUSED uint32_t FaultPC = TrapFrame->Lr; \
+	UNUSED uint32_t Vector = 0;
+
+#define KI_EXCEPTION_HANDLER_INIT_PAGE_FAULT() \
 	UNUSED uint32_t FaultPC = TrapFrame->Lr; \
 	UNUSED uint32_t FaultAddress, FaultMode; \
 	UNUSED uint32_t Vector = 0; \
@@ -46,7 +63,7 @@ Author:
 	} else { \
 		FaultAddress = KiReadDfar(); \
 		FaultMode = KiReadDfsr() & 0xFFFF; \
-	} \
+	}
 
 #else
 
@@ -54,10 +71,24 @@ Author:
 
 #endif
 
+#ifdef MUST_RETURN_FROM_HANDLER
+
+static void KePrepareThrow(PKREGISTERS TrapFrame, BSTATUS Status)
+{
+#ifdef TARGET_ARM
+	TrapFrame->Lr = (uint32_t) &KeThrow;
+	TrapFrame->R0 = (uint32_t) Status;
+#else
+	#error Please define the return mechanism.
+#endif
+}
+
+#endif
+
 void KeOnUnknownInterrupt(PKREGISTERS TrapFrame)
 {
 	KI_EXCEPTION_HANDLER_INIT();
-	
+
 #if defined TARGET_AMD64 || defined TARGET_I386
 #define SPECIFIER "0x%02x"
 #else
@@ -71,37 +102,63 @@ void KeOnUnknownInterrupt(PKREGISTERS TrapFrame)
 void KeOnDoubleFault(PKREGISTERS TrapFrame)
 {
 	KI_EXCEPTION_HANDLER_INIT();
-	KeCrash("Double fault at %p on CPU %u", FaultPC, KeGetCurrentPRCB()->LapicId);
+
+#ifdef MUST_RETURN_FROM_HANDLER
+	KePrepareThrow(TrapFrame, STATUS_MULTIPLE_EXCEPTIONS);
+#else
+	KeThrowWithMessage(STATUS_MULTIPLE_EXCEPTIONS, "Double fault at ip=%p", FaultPC);
+#endif
 }
 
 void KeOnProtectionFault(PKREGISTERS TrapFrame)
 {
 	KI_EXCEPTION_HANDLER_INIT();
-	KeCrash("General protection fault at %p on CPU %u", FaultPC, KeGetCurrentPRCB()->LapicId);
+
+#ifdef MUST_RETURN_FROM_HANDLER
+	KePrepareThrow(TrapFrame, STATUS_ACCESS_VIOLATION);
+#else
+	KeThrowWithMessage(STATUS_ACCESS_VIOLATION, "Protection fault at ip=%p", FaultPC);
+#endif
 }
 
 void KeOnUndefinedInstruction(PKREGISTERS TrapFrame)
 {
 	KI_EXCEPTION_HANDLER_INIT();
-	KeCrash("Undefined instruction at %p on CPU %u", FaultPC, KeGetCurrentPRCB()->LapicId);
+
+#ifdef MUST_RETURN_FROM_HANDLER
+	KePrepareThrow(TrapFrame, STATUS_INVALID_INSTRUCTION);
+#else
+	KeThrowWithMessage(STATUS_INVALID_INSTRUCTION, "Attempt to execute invalid instruction at ip=%p", FaultPC);
+#endif
+}
+
+void KeOnIntegerDivisionByZero(PKREGISTERS TrapFrame)
+{
+	KI_EXCEPTION_HANDLER_INIT();
+
+#ifdef MUST_RETURN_FROM_HANDLER
+	KePrepareThrow(TrapFrame, STATUS_INTEGER_DIVISION_BY_ZERO);
+#else
+	KeThrowWithMessage(STATUS_INTEGER_DIVISION_BY_ZERO, "Attempt to divide by zero at ip=%p", FaultPC);
+#endif
 }
 
 extern void MmProbeAddressSubEarlyReturn();
 
 void KeOnPageFault(PKREGISTERS TrapFrame)
 {
-	KI_EXCEPTION_HANDLER_INIT();
-	
+	KI_EXCEPTION_HANDLER_INIT_PAGE_FAULT();
+
 #ifdef DEBUG2
 	DbgPrint("handling fault ip=%p, faultaddr=%p, faultmode=%p", FaultPC, FaultAddress, FaultMode);
 #endif
-	
+
 	BSTATUS FaultReason = STATUS_SUCCESS;
 	PKTHREAD Thread = KeGetCurrentThread();
-	
+
 	if (FaultPC <= MM_USER_SPACE_END && FaultAddress > MM_USER_SPACE_END)
 		FaultReason = STATUS_ACCESS_VIOLATION;
-	
+
 	if (KeGetIPL() >= IPL_DPC)
 	{
 		// Page faults may only be taken at IPL_APC or lower.  This is to prevent
@@ -114,7 +171,7 @@ void KeOnPageFault(PKREGISTERS TrapFrame)
 		// If there are any other immediately observable bad accesses, handle them here.
 		// For example, perhaps we might force the first page (0-0xFFF) to always be
 		// invalid, so this condition may be added here.
-		
+
 		if (SUCCEEDED(FaultReason))
 		{
 			do
@@ -123,21 +180,21 @@ void KeOnPageFault(PKREGISTERS TrapFrame)
 			}
 			while (FaultReason == STATUS_REFAULT);
 		}
-		
+
 		if (SUCCEEDED(FaultReason))
 		{
 			KeInvalidatePage((void*) FaultAddress);
 			return;
 		}
-		
+
+		/*
+		// Invalid page fault!
 		if (KeGetPreviousMode() == MODE_USER)
 		{
 			// TODO: Send a segmentation fault signal?
 			// TODO: Kill this thread immediately?
 		}
-		
-		// Invalid page fault!
-		
+
 		// Check if we are probing.
 		if (Thread && Thread->Probing)
 		{
@@ -159,7 +216,22 @@ void KeOnPageFault(PKREGISTERS TrapFrame)
 			#error Hey!
 		#endif
 		}
+		*/
 	}
-	
-	KeCrash("invalid page fault thread=%p, ip=%p, faultaddr=%p, faultmode=%p, status=%d", Thread, FaultPC, FaultAddress, FaultMode, FaultReason);
+
+#ifdef MUST_RETURN_FROM_HANDLER
+
+	KePrepareThrow(TrapFrame, FaultReason);
+
+#else
+	KeThrowWithMessage(
+		FaultReason,
+		"Invalid page fault: thread=%p, ip=%p, faultaddr=%p, faultmode=%p",
+		Thread,
+		FaultPC,
+		FaultAddress,
+		FaultMode
+	);
+
+#endif
 }

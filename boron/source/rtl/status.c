@@ -93,7 +93,10 @@ static const char* const RtlpStatusCodes[] =
 	"The process is still running.",
 
 	"The host closed the port before a connection could be created.",
-	"The message could not be created because the specified buffer is too long."
+	"The message could not be created because the specified buffer is too long.",
+
+	"An attempt to execute an invalid instruction has occurred.",
+	"An attempt to perform an integer division by zero has occurred.",
 };
 
 const char* RtlGetStatusString(int code)

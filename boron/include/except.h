@@ -9,5 +9,6 @@ void KeOnDoubleFault(PKREGISTERS);
 void KeOnProtectionFault(PKREGISTERS);
 void KeOnUndefinedInstruction(PKREGISTERS);
 void KeOnPageFault(PKREGISTERS);
+void KeOnIntegerDivisionByZero(PKREGISTERS);
 
 #endif//NS64_EXCEPT_H
