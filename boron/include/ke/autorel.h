@@ -29,11 +29,13 @@ typedef struct
 }
 KAUTORELEASE_ITEM, *PKAUTORELEASE_ITEM;
 
-#define KeAutorelease(Resource, Callback) \
-	KAUTORELEASE_ITEM __AutoreleaseItem_##__LINE__;           \
-	__AutoreleaseItem_##__LINE__.Callback = (void*) Callback; \
-	__AutoreleaseItem_##__LINE__.Resource = (void*) Resource; \
-	KiAppendAutoreleaseItem(&__AutoreleaseItem_##__LINE__);
+#define __KE_CAT_IMPL2(a, b) a ## b
+#define __KE_CAT2(a, b) __KE_CAT_IMPL2(a, b)
+#define KeAutorelease(_Resource, _Callback) \
+	KAUTORELEASE_ITEM __KE_CAT2(__KiAutoreleaseItem, __LINE__);            \
+	__KE_CAT2(__KiAutoreleaseItem, __LINE__).Callback = (void*) _Callback; \
+	__KE_CAT2(__KiAutoreleaseItem, __LINE__).Resource = (void*) _Resource; \
+	KiAppendAutoreleaseItem(&__KE_CAT2(__KiAutoreleaseItem, __LINE__));
 
 #define ExAutoreleaseFastMutex(Resource) KeAutorelease(Resource, ExReleaseFastMutex)
 
