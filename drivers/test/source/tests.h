@@ -4,11 +4,11 @@
 
 Module name:
 	tests.h
-	
+
 Abstract:
 	This header file provides forward declarations for testing
 	functions in the test driver module.
-	
+
 Author:
 	iProgramInCpp - 19 November 2023
 ***/
@@ -36,3 +36,4 @@ void PerformMm5Test(void);
 void PerformFs1Test(void);
 void PerformPipeTest(void);
 void PerformTwoThreadsTest(void);
+void PerformExceptionTest(void);
