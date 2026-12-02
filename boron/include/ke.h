@@ -4,11 +4,11 @@
 
 Module name:
 	ke.h
-	
+
 Abstract:
 	This header file contains the amalgam include file
 	for the kernel core.
-	
+
 Author:
 	iProgramInCpp - 20 August 2023
 ***/
@@ -24,6 +24,8 @@ Author:
 #include <ke/mode.h>
 #include <ke/ipl.h>
 #include <ke/locks.h>
+#include <ke/autorel.h>
+#include <ke/exceptn.h>
 #include <ke/prcb.h>
 #include <ke/stats.h>
 #include <ke/irq.h>
