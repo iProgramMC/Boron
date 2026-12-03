@@ -98,7 +98,7 @@ CXXFLAGS +=                 \
 	-I.                     \
 	$(ARCH_CXXFLAGS)        \
 	$(ARCH_CFLAGS)
-	
+
 LDFLAGSBASE +=              \
 	-nostdlib -shared       \
 	-e $(DRIVER_ENTRY)      \
