@@ -277,7 +277,7 @@ BSTATUS DriverEntry(UNUSED PDRIVER_OBJECT Object)
 	// Identify the current model.
 	const char* Id = KeLoaderParameterBlock.HardwareIdentifier;
 	if (strcmp(Id, "m68ap") != 0) {
-		LogMsg("Z1: Unknown device model '%s'.  Supported: m68ap.");
+		LogMsg("Z1: Unknown device model '%s'.  Supported: m68ap.", Id);
 		return STATUS_UNLOAD;
 	}
 

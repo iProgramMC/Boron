@@ -146,7 +146,7 @@ void MtProcessFrame(uint8_t* Frame, size_t Length)
 		FingerDataSrc += FrameHeader.FingerDataLength;
 
 		DbgPrint(
-			"	finger #%d: id:%d event:%d x:%d y:%d vx:%d vy:%d r2:%d r3:%d a:%d r1:%d cd:%d",
+			"	finger #%d: event:%d x:%d y:%d vx:%d vy:%d r2:%d r3:%d a:%d r1:%d cd:%d",
 			FingerData.Id,
 			FingerData.Event,
 			FingerData.X,
@@ -161,8 +161,8 @@ void MtProcessFrame(uint8_t* Frame, size_t Length)
 		);
 
 		ASSERT(MtSensorWidth != 0 && MtSensorHeight != 0);
-		int ActualX = FingerData.X * MtFramebufferWidth() / MtSensorWidth;
-		int ActualY = (MtSensorHeight - FingerData.Y) * MtFramebufferHeight() / MtSensorHeight;
+		int ActualX = FingerData.X * (int)MtFramebufferWidth() / (int)MtSensorWidth;
+		int ActualY = (MtSensorHeight - FingerData.Y) * (int)MtFramebufferHeight() / (int)MtSensorHeight;
 
 		int Id = FingerData.Id;
 		if (DrawLine) {

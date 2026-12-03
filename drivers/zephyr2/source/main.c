@@ -367,7 +367,7 @@ BSTATUS DriverEntry(UNUSED PDRIVER_OBJECT Object)
 		MtModel = N72AP;
 	}
 	else {
-		LogMsg("Z2: Unknown device model '%s'.  Supported: N45, N82, N72.");
+		LogMsg("Z2: Unknown device model '%s'.  Supported: N45, N82, N72.", Id);
 		return STATUS_UNLOAD;
 	}
 
