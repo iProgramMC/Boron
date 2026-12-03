@@ -18,7 +18,7 @@ Author:
 
 // This corresponds to the demand from GCC/Clang that the context frame for
 // __builtin_setjmp and __builtin_longjmp contain 5 entries.
-typedef uintptr_t KRESUME_FRAME[5];
+typedef void* KRESUME_FRAME[5];
 
 #define SETJMP(ResumeFrame)  __builtin_setjmp(ResumeFrame)
 #define LONGJMP(ResumeFrame) __builtin_longjmp(ResumeFrame, 1)
