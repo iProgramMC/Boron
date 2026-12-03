@@ -28,6 +28,7 @@ typedef struct
 	KRESUME_FRAME ResumeFrame;
 	LIST_ENTRY ListEntry;
 	KIPL Ipl;
+	KAUTORELEASE_POOL AutoreleasePool;
 #ifdef DEBUG
 	int AutoreleasePoolDepth;
 	const char* FileName;
@@ -63,12 +64,19 @@ KEXCEPTION_CONTEXT, *PKEXCEPTION_CONTEXT;
 //
 #define __KE_CAT_IMPL(a, b) a ## b
 #define __KE_CAT(a, b) __KE_CAT_IMPL(a, b)
-#define TRYL(Line)                                                    \
-	KEXCEPTION_CONTEXT __KE_CAT(__KiExceptionContext, Line);          \
-	if (!SETJMP(__KE_CAT(__KiExceptionContext, Line).ResumeFrame) &&  \
-		KeAddExceptionContext(&__KE_CAT(__KiExceptionContext, Line))) \
+#define TRYL(Line, Arc)                                              \
+	KEXCEPTION_CONTEXT __KE_CAT(__KiExceptionContext, Line);         \
+	KAUTORELEASE_ITEM __KE_CAT(__KiAutoreleaseItems, Line)[Arc];     \
+	if (!SETJMP(__KE_CAT(__KiExceptionContext, Line).ResumeFrame) && \
+		KeAddExceptionContext(                                       \
+			&__KE_CAT(__KiExceptionContext, Line),                   \
+			__KE_CAT(__KiAutoreleaseItems, Line),                    \
+			Arc                                                      \
+		))                                                           \
 	{
-#define TRY TRYL(__LINE__)
+#define TRY TRYL(__LINE__, 1)
+
+#define TRY_AR(Count) TRYL(__LINE__, Count)
 
 //
 // The implementation of the CATCH_CODE statement.  It checks if the exception
@@ -147,11 +155,14 @@ PKEXCEPTION_CONTEXT KeFinishExceptionContext(bool Failure);
 //
 int KeAddExceptionContextDebug(
 	PKEXCEPTION_CONTEXT ExceptionContext,
+	PKAUTORELEASE_ITEM AutoreleaseItems,
+	int AutoreleaseCapacity,
 	const char* FileName,
 	int LineNumber
 );
 
-#define KeAddExceptionContext(Context) KeAddExceptionContextDebug(Context, __FILE__, __LINE__)
+#define KeAddExceptionContext(Context, AutoreleaseItems, AutoreleaseCapacity) \
+	KeAddExceptionContextDebug(Context, AutoreleaseItems, AutoreleaseCapacity, __FILE__, __LINE__)
 
 #else
 
@@ -159,6 +170,10 @@ int KeAddExceptionContextDebug(
 // Adds an exception handling context to the exception context stack.
 // Always returns 1.
 //
-int KeAddExceptionContext(PKEXCEPTION_CONTEXT ExceptionContext);
+int KeAddExceptionContext(
+	PKEXCEPTION_CONTEXT ExceptionContext,
+	PKAUTORELEASE_ITEM AutoreleaseItems,
+	int AutoreleaseCapacity
+);
 
 #endif

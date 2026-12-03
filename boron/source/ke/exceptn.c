@@ -19,7 +19,11 @@ Author:
 #undef KeAddExceptionContext
 #endif
 
-int KeAddExceptionContext(PKEXCEPTION_CONTEXT ExceptionContext)
+int KeAddExceptionContext(
+	PKEXCEPTION_CONTEXT ExceptionContext,
+	PKAUTORELEASE_ITEM AutoreleaseItems,
+	int AutoreleaseCapacity
+)
 {
 	PKTHREAD Thread = KeGetCurrentThread();
 
@@ -32,8 +36,12 @@ int KeAddExceptionContext(PKEXCEPTION_CONTEXT ExceptionContext)
 	ExceptionContext->AutoreleasePoolDepth = Thread->AutoreleasePoolDepth;
 #endif
 
+	ExceptionContext->AutoreleasePool.Items = AutoreleaseItems;
+	ExceptionContext->AutoreleasePool.ItemCount = 0;
+	ExceptionContext->AutoreleasePool.Capacity = AutoreleaseCapacity;
+
 	// Begin the autorelease pool associated with this exception context.
-	KeStartAutoreleasePool();
+	KeStartAutoreleasePool(&ExceptionContext->AutoreleasePool);
 
 	return 1;
 }
@@ -59,7 +67,7 @@ PKEXCEPTION_CONTEXT KeFinishExceptionContext(bool Failure)
 
 	RemoveEntryList(&ExceptionContext->ListEntry);
 
-	KeEndAutoreleasePool();
+	KeEndAutoreleasePool(&ExceptionContext->AutoreleasePool);
 	ASSERT(ExceptionContext->AutoreleasePoolDepth == Thread->AutoreleasePoolDepth);
 
 	if (Failure) {
@@ -125,13 +133,19 @@ bool KeIsAnyoneHandlingExceptions()
 
 int KeAddExceptionContextDebug(
 	PKEXCEPTION_CONTEXT ExceptionContext,
+	PKAUTORELEASE_ITEM AutoreleaseItems,
+	int AutoreleaseCapacity,
 	const char* FileName,
 	int LineNumber
 )
 {
 	ExceptionContext->FileName = FileName;
 	ExceptionContext->LineNumber = LineNumber;
-	return KeAddExceptionContext(ExceptionContext);
+	return KeAddExceptionContext(
+		ExceptionContext,
+		AutoreleaseItems,
+		AutoreleaseCapacity
+	);
 }
 
 #endif

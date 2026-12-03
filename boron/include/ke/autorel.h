@@ -22,27 +22,48 @@ typedef void(*KAUTORELEASE_CALLBACK)(void* Resource);
 
 typedef struct
 {
-	LIST_ENTRY ListEntry;
-	int Depth;
 	KAUTORELEASE_CALLBACK Callback;
 	void* Resource;
+#ifdef DEBUG
+	const char* FileName;
+	int LineNumber;
+#endif
 }
 KAUTORELEASE_ITEM, *PKAUTORELEASE_ITEM;
 
-#define __KE_CAT_IMPL2(a, b) a ## b
-#define __KE_CAT2(a, b) __KE_CAT_IMPL2(a, b)
-#define KeAutorelease(_Resource, _Callback) \
-	KAUTORELEASE_ITEM __KE_CAT2(__KiAutoreleaseItem, __LINE__);            \
-	__KE_CAT2(__KiAutoreleaseItem, __LINE__).Callback = (void*) _Callback; \
-	__KE_CAT2(__KiAutoreleaseItem, __LINE__).Resource = (void*) _Resource; \
-	KiAppendAutoreleaseItem(&__KE_CAT2(__KiAutoreleaseItem, __LINE__));
+typedef struct
+{
+	LIST_ENTRY ListEntry;
+	PKAUTORELEASE_ITEM Items;
+	short ItemCount;
+	short Capacity;
+}
+KAUTORELEASE_POOL, *PKAUTORELEASE_POOL;
+
+#ifdef DEBUG
+
+void KeAutoreleaseDebug(void* Resource, void* Callback, const char* FileName, int LineNumber);
+
+#define KeAutorelease(Resource, Callback) KeAutoreleaseDebug(Resource, Callback, __FILE__, __LINE__)
+
+#else
+
+void KeAutorelease(void* Resource, void* Callback);
+
+#endif
 
 #define ExAutoreleaseFastMutex(Resource) KeAutorelease(Resource, ExReleaseFastMutex)
 
 #define ExAutoreleaseMemory(Resource) KeAutorelease(Resource, MmFreePool)
 
-void KiAppendAutoreleaseItem(PKAUTORELEASE_ITEM AutoreleaseItem);
+#define ExAutoreleaseObject(Resource) KeAutorelease(Resource, ObDereferenceObject)
 
-void KeStartAutoreleasePool();
+void KeStartAutoreleasePool(PKAUTORELEASE_POOL Pool);
 
-void KeEndAutoreleasePool();
+// The Pool parameter is optional, and used for debug checking.  This routine
+// will always pop the uppermost autorelease pool in the autorelease stack.
+void KeEndAutoreleasePool(UNUSED PKAUTORELEASE_POOL PoolCheck);
+
+// Removes a resource early from the top-most autorelease pool.  If DoCallback is
+// called, the resource is released using the provided callback.
+void KePerformAutoreleaseEarly(void* Resource, bool DoCallback);
