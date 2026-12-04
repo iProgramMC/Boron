@@ -492,9 +492,20 @@ static BSTATUS Ext2pFindOnDiskBlockIndirect(
 			&Ext->InodeDataMutex
 		);
 
-		if (*OutAllocatedBlock) {
-			Ext2UpdateBlockCountAfterAllocation(Fcb, 1);
+		if (FAILED(Status)) {
+			return Status;
 		}
+
+		Ext2UpdateBlockCountAfterAllocation(Fcb, 1);
+
+		// Ensure the block is wiped to zero.
+		Status = CcWriteFileMdl(
+			FileSystem->File,
+			BLOCK_ADDRESS(*IndirectBlockPointer, FileSystem),
+			NULL,                 // Mdl
+			0,                    // MdlOffset
+			FileSystem->BlockSize // ByteCount
+		);
 
 		if (FAILED(Status)) {
 			return Status;
@@ -537,15 +548,27 @@ static BSTATUS Ext2pFindOnDiskBlockIndirect(
 			NULL      // InodeDataMutex
 		);
 
-		if (AllocatedABlock) {
-			Ext2UpdateBlockCountAfterAllocation(Fcb, 1);
+		if (FAILED(Status)) {
+			return Status;
 		}
+
+		Ext2UpdateBlockCountAfterAllocation(Fcb, 1);
+
+		// Ensure the block is wiped to zero.
+		Status = CcWriteFileMdl(
+			FileSystem->File,
+			BLOCK_ADDRESS(BlockNumber, FileSystem),
+			NULL,                 // Mdl
+			0,                    // MdlOffset
+			FileSystem->BlockSize // ByteCount
+		);
 
 		if (FAILED(Status)) {
 			return Status;
 		}
 
 		Status = CcWriteFileCopy(FileSystem->File, Address + 4 * SubBlockIndex, &BlockNumber, sizeof(uint32_t));
+
 		if (FAILED(Status)) {
 			return Status;
 		}
