@@ -14,6 +14,8 @@ Author:
 #include "ext2.h"
 #include "inode.h"
 
+#define EXT2_BACKING_STORE_FLAGS (IO_RW_PAGING)
+
 BSTATUS Ext2Read(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL MdlBuffer, UNUSED uint32_t Flags)
 {
 	BSTATUS Status;
@@ -30,6 +32,7 @@ BSTATUS Ext2Read(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL MdlBuffe
 	MdlOffset = 0;
 
 	uint64_t FileSize = Ext2FileSize(Fcb);
+	uint32_t BackerFlags = Flags & EXT2_BACKING_STORE_FLAGS;
 
 	// Check for an overflow.
 	if (Size + Offset < Size || Size + Offset < Offset)
@@ -118,7 +121,7 @@ BSTATUS Ext2Read(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL MdlBuffe
 				Iosb,             // Iosb
 				FileSystem->File, // FileObject
 				BlockBufferMdl,   // Mdl
-				0,                // Flags
+				BackerFlags,      // Flags
 				Address,          // FileOffset
 				false             // Cached
 			);
@@ -175,6 +178,7 @@ BSTATUS Ext2Write(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL MdlBuff
 	MdlOffset = 0;
 
 	uint64_t FileSize = Ext2FileSize(Fcb);
+	uint32_t BackerFlags = Flags & EXT2_BACKING_STORE_FLAGS;
 
 	// Check for an overflow.
 	if (Size + Offset < Size || Size + Offset < Offset)
@@ -294,7 +298,7 @@ BSTATUS Ext2Write(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL MdlBuff
 				Iosb,
 				FileSystem->File,
 				BlockBufferMdl,
-				0,                // Flags
+				BackerFlags,      // Flags
 				Address,          // FileOffset
 				false             // Cached
 			);
@@ -313,7 +317,7 @@ BSTATUS Ext2Write(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL MdlBuff
 			Iosb,             // Iosb
 			FileSystem->File, // FileObject
 			BlockBufferMdl,   // Mdl
-			0,                // Flags
+			BackerFlags,      // Flags
 			Address,          // FileOffset
 			false             // Cached
 		);
