@@ -28,6 +28,7 @@ Author:
 // ongoing page file write operations.
 
 KEVENT MmModifiedPageWriterEvent;
+PETHREAD MmModifiedPageWriterThread;
 
 volatile bool MmModifiedPageWriterShuttingDown = false;
 
@@ -164,6 +165,11 @@ void MmModifiedPageWriterShutDown()
 	MmModifiedPageWriterShuttingDown = true;
 	MmStartFlushingModifiedPages();
 	OSSleep(1000);
+
+	DbgPrint("Waiting for modified page writer to finish everything.");
+	KeWaitForSingleObject(MmModifiedPageWriterThread, false, TIMEOUT_INFINITE, MODE_KERNEL);
+
+	DbgPrint("Modified page writer has completely shut down.");
 }
 
 INIT
@@ -192,8 +198,7 @@ void MmInitializeModifiedPageWriter()
 	// TODO: The object manager reaper worker has real time priority.
 	// Do we want this worker to have real time priority too?
 
-	// NOTE: It really doesn't matter if we do this or not.
-	ObDereferenceObject(Thread);
+	MmModifiedPageWriterThread = Thread;
 }
 
 typedef struct
