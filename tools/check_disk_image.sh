@@ -13,6 +13,6 @@ rm -f ./.vdiske2temp.img
 
 dd if=./vdiske2.img of=./.vdiske2temp.img bs=512 skip="$PARTITION_START"
 
-e2fsck ./.vdiske2temp.img
+e2fsck -f -v -n ./.vdiske2temp.img
 
 rm -f ./.vdiske2temp.img
