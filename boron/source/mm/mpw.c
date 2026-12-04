@@ -39,7 +39,21 @@ static BSTATUS MiFlushModifiedPage(MMPFN Pfn)
 	PFCB Fcb = PFDBE_Fcb(Pfdbe);
 	uint64_t Offset = PFDBE_Offset(Pfdbe) * PAGE_SIZE;
 
-	return IoPerformModifiedPageWrite(Fcb, Pfn, Offset);
+	BSTATUS Status = IoPerformModifiedPageWrite(Fcb, Pfn, Offset);
+
+	if (Status == STATUS_UNSUPPORTED_FUNCTION)
+	{
+		DbgPrint(
+			"MiFlushModifiedPage FAILED with unsupported function. FCB %p has source location %s:%d",
+			Fcb,
+			Fcb->SourceFileName,
+			Fcb->SourceLineNumber
+		);
+
+		ASSERT(!"This should NOT happen.");
+	}
+
+	return Status;
 }
 
 NO_RETURN
