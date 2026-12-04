@@ -6,7 +6,7 @@ Module name:
 	block.c
 
 Abstract:
-	This module manages Ext2 block and inode allocation.
+	This module manages Ext2 block allocation.
 
 Author:
 	iProgramInCpp - 3 November 2026
@@ -135,9 +135,6 @@ static BSTATUS Ext2pAllocateBlocksInBlockGroup(
 	size_t BlockCount = 0;
 	bool EndAllocation = false;
 
-	int InitialOffset = (BlockIndex / 8) & ~(FileSystem->BlockSize - 1);
-	int ReadOffset = InitialOffset;
-
 	uint32_t BlocksInThisBitmap = FileSystem->BlockSize * 8;
 	if (BlockGroupIndex == BlockGroupCount - 1)
 	{
@@ -232,7 +229,7 @@ static BSTATUS Ext2pAllocateBlocksInBlockGroup(
 		// Write the modified bitmap back to the cache.
 		Status = CcWriteFileMdl(
 			FileSystem->File,
-			BlockBitmapAddress + ReadOffset,
+			BlockBitmapAddress,
 			FileSystem->TempBlockSizeBufferMdl,
 			0, // MdlOffset
 			FileSystem->BlockSize
@@ -251,21 +248,6 @@ static BSTATUS Ext2pAllocateBlocksInBlockGroup(
 		// Insufficient space inside this block group.  Try the next one.
 		ExReleaseFastMutex(&FileSystem->TempBlockSizeBufferMutex);
 		return STATUS_INSUFFICIENT_SPACE;
-	}
-
-	Status = Ext2WriteBlockGroupDescriptor(
-		FileSystem,
-		BlockGroupIndex,
-		&Descriptor
-	);
-
-	if (FAILED(Status))
-	{
-		// TODO: What are we even supposed to do in this situation?
-		DbgPrint(
-			"Ext2: ERROR: Cannot write back the modified block group descriptor. %s",
-			RtlGetStatusString(Status)
-		);
 	}
 
 	ExReleaseFastMutex(&FileSystem->TempBlockSizeBufferMutex);
@@ -288,6 +270,21 @@ static BSTATUS Ext2pAllocateBlocksInBlockGroup(
 	else
 	{
 		Descriptor.FreeBlockCount -= BlockCount;
+	}
+
+	Status = Ext2WriteBlockGroupDescriptor(
+		FileSystem,
+		BlockGroupIndex,
+		&Descriptor
+	);
+
+	if (FAILED(Status))
+	{
+		// TODO: What are we even supposed to do in this situation?
+		DbgPrint(
+			"Ext2: ERROR: Cannot write back the modified block group descriptor. %s",
+			RtlGetStatusString(Status)
+		);
 	}
 
 	*OutBlockStart = FirstBlock;
