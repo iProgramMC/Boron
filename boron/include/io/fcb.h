@@ -34,6 +34,11 @@ typedef struct _FCB
 	uint16_t Spare0;
 	uint32_t Flags;
 
+#ifdef DEBUG
+	const char* SourceFileName;
+	int SourceLineNumber;
+#endif
+
 	// Valid only for files and block devices.  Otherwise it's zero.
 	//
 	// The file length is always *modified* with the rwlock acquired as
@@ -49,7 +54,29 @@ typedef struct _FCB
 FCB, *PFCB;
 
 // Allocates an FCB.
+#ifdef DEBUG
+
+PFCB IoAllocateFcbDebug(
+	PIO_DISPATCH_TABLE Dispatch,
+	size_t ExtensionSize,
+	bool NonPaged,
+	const char* SourceFileName,
+	int SourceLineNumber
+);
+
+#define IoAllocateFcb(Dispatch, ExtensionSize, NonPaged) IoAllocateFcbDebug(\
+	Dispatch,      \
+	ExtensionSize, \
+	NonPaged,      \
+	__FILE__,      \
+	__LINE__       \
+)
+
+#else
+
 PFCB IoAllocateFcb(PIO_DISPATCH_TABLE Dispatch, size_t ExtensionSize, bool NonPaged);
+
+#endif
 
 // Frees an FCB.
 void IoFreeFcb(PFCB Fcb);

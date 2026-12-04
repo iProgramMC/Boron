@@ -13,7 +13,21 @@ Author:
 ***/
 #include "iop.h"
 
-PFCB IoAllocateFcb(PIO_DISPATCH_TABLE Dispatch, size_t ExtensionSize, bool NonPaged)
+#ifdef DEBUG
+PFCB IoAllocateFcbDebug(
+	PIO_DISPATCH_TABLE Dispatch,
+	size_t ExtensionSize,
+	bool NonPaged,
+	const char* SourceFileName,
+	int SourceLineNumber
+)
+#else
+PFCB IoAllocateFcb(
+	PIO_DISPATCH_TABLE Dispatch,
+	size_t ExtensionSize,
+	bool NonPaged
+)
+#endif
 {
 	// Allocate the actual FCB object.
 	PFCB Fcb = MmAllocatePool (NonPaged ? POOL_NONPAGED : POOL_PAGED, sizeof(FCB) + ExtensionSize);
@@ -25,6 +39,11 @@ PFCB IoAllocateFcb(PIO_DISPATCH_TABLE Dispatch, size_t ExtensionSize, bool NonPa
 	Fcb->ExtensionSize = ExtensionSize;
 
 	Fcb->BlockSizeLog = 0;
+
+#ifdef DEBUG
+	Fcb->SourceFileName = SourceFileName;
+	Fcb->SourceLineNumber = SourceLineNumber;
+#endif
 
 	ExInitializeRwLock(&Fcb->RwLock);
 	IoInitializeCacheInfo(&Fcb->CacheInfo);
