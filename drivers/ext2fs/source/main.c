@@ -16,17 +16,33 @@ Author:
 
 IO_DISPATCH_TABLE Ext2DispatchTable =
 {
+	// Flags
+	// FileSystemListEntry
+	.Mount = Ext2Mount,
 	.CreateObject = Ext2CreateObject,
+	// DeleteObject
 	.Reference = Ext2ReferenceInode,
 	.Dereference = Ext2DereferenceInode,
-	.Mount = Ext2Mount,
+	.Seekable = Ext2Seekable,
+	// Open
+	// Close
 	.Read = Ext2Read,
 	.Write = Ext2Write,
-	.Resize = Ext2ResizeFile,
-	.Touch = Ext2TouchFile,
+	// OpenDir
+	// CloseDir
 	.ReadDir = Ext2ReadDir,
 	.ParseDir = Ext2ParseDir,
-	.Seekable = Ext2Seekable,
+	.Resize = Ext2ResizeFile,
+	// TODO: MakeHardLink
+	// TODO: Unlink
+	// TODO: RemoveDir
+	// TODO: MoveEntry
+	// TODO: IoControl
+	// TODO: ChangeMode
+	// TODO: ChangeTime
+	.Touch = Ext2TouchFile,
+	// TODO: BackingMemory
+	// TODO: GetAlignmentInfo
 	.FlushMetadata = Ext2FlushMetadata,
 };
 
