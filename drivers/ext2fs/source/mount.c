@@ -92,6 +92,11 @@ BSTATUS Ext2Mount(PDEVICE_OBJECT BackingDevice, PFILE_OBJECT BackingFile, POBJEC
 	FileSystem->FragmentSize = 1024 << Sb->FragmentSizeLog2;
 	FileSystem->InodesPerGroup = Sb->InodesPerGroup;
 	FileSystem->BlocksPerGroup = Sb->BlocksPerGroup;
+	FileSystem->BlockGroupCount =
+		(FileSystem->SuperBlock.BlockCount
+			- FileSystem->SuperBlock.FirstDataBlock
+			+ FileSystem->BlocksPerGroup - 1)
+		/ FileSystem->BlocksPerGroup;
 
 	if (FileSystem->BlockSize >= 32768)
 	{

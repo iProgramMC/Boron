@@ -125,6 +125,7 @@ struct _EXT2_FILE_SYSTEM
 	uint32_t InodesPerGroup;
 	uint32_t BlocksPerGroup;
 	uint32_t BlockSizeLog2;
+	uint32_t BlockGroupCount;
 
 	// This is for lookup by inode #.
 	RBTREE InodeTree;
