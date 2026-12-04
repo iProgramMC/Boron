@@ -41,3 +41,13 @@ BSTATUS Ext2FindOnDiskBlock(PFCB Fcb, uint32_t BlockIndex, uint32_t* OnDiskBlock
 int Ext2TypeIndicatorToFileType(uint8_t TypeIndicator);
 
 int Ext2InodeModeToFileType(uint16_t Mode);
+
+uint8_t Ext2FileTypeToTypeIndicator(uint32_t FileType);
+
+uint16_t Ext2FileTypeToInodeMode(uint32_t FileType);
+
+BSTATUS Ext2AllocateInode(
+	PEXT2_FILE_SYSTEM FileSystem,
+	uint32_t BlockGroupHint,
+	uint32_t* OutInodeNumber
+);

@@ -209,3 +209,17 @@ BSTATUS Ext2FreeBlock(
 	PEXT2_FILE_SYSTEM FileSystem,
 	uint32_t BlockIndex
 );
+
+uint32_t Ext2GetFirstBlockInGroup(PEXT2_FILE_SYSTEM FileSystem, uint32_t BlockGroupIndex);
+
+void Ext2AddLinkToInode(PFCB Fcb);
+
+void Ext2RemoveLinkForInode(PFCB Fcb, bool KeepAlive);
+
+BSTATUS Ext2CreateInode(
+	PEXT2_FILE_SYSTEM FileSystem,
+	PFCB* OutFcb,
+	uint64_t AllocationSize,
+	uint32_t FileType,
+	uint32_t BlockGroupHint
+);

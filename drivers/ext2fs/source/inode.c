@@ -1,6 +1,6 @@
 /***
 	The Boron Operating System
-	Copyright (C) 2025 iProgramInCpp
+	Copyright (C) 2025-2026 iProgramInCpp
 
 Module name:
 	inode.c
@@ -60,6 +60,53 @@ int Ext2InodeModeToFileType(uint16_t Mode)
 	}
 }
 
+uint8_t Ext2FileTypeToTypeIndicator(uint32_t FileType)
+{
+	switch (FileType)
+	{
+		case FILE_TYPE_FILE:
+			return EXT2_FT_REG_FILE;
+		case FILE_TYPE_DIRECTORY:
+			return EXT2_FT_DIR;
+		case FILE_TYPE_SYMBOLIC_LINK:
+			return EXT2_FT_SYMLINK;
+		case FILE_TYPE_CHARACTER_DEVICE:
+			return EXT2_FT_CHRDEV;
+		case FILE_TYPE_BLOCK_DEVICE:
+			return EXT2_FT_BLKDEV;
+		case FILE_TYPE_PIPE:
+			return EXT2_FT_FIFO;
+		case FILE_TYPE_SOCKET:
+			return EXT2_FT_SOCK;
+		default:
+			return 0;
+	}
+}
+
+// This only provides the "type" field of the "inode mode", not permission flags.
+uint16_t Ext2FileTypeToInodeMode(uint32_t FileType)
+{
+	switch (FileType)
+	{
+		case FILE_TYPE_FILE:
+			return EXT2_S_IFREG;
+		case FILE_TYPE_DIRECTORY:
+			return EXT2_S_IFDIR;
+		case FILE_TYPE_SYMBOLIC_LINK:
+			return EXT2_S_IFLNK;
+		case FILE_TYPE_CHARACTER_DEVICE:
+			return EXT2_S_IFCHR;
+		case FILE_TYPE_BLOCK_DEVICE:
+			return EXT2_S_IFBLK;
+		case FILE_TYPE_PIPE:
+			return EXT2_S_IFIFO;
+		case FILE_TYPE_SOCKET:
+			return EXT2_S_IFSOCK;
+		default:
+			return 0; // Unknown
+	}
+}
+
 PFCB Ext2CreateFcb(PEXT2_FILE_SYSTEM FileSystem, uint32_t InodeNumber)
 {
 	PFCB Fcb = IoAllocateFcb(&Ext2DispatchTable, sizeof(EXT2_FCB_EXT), false);
@@ -84,6 +131,9 @@ void Ext2FreeInode(PFCB Fcb)
 	DbgPrint("Ext2FreeInode: %p", Fcb);
 
 	PREP_EXT;
+
+	// TODO: Don't trash inodes right away, keep them around as a cache,
+	// which can be trimmed if the system runs out of memory.
 
 	if (Ext->OwnerFS)
 	{
@@ -116,7 +166,11 @@ void Ext2ReferenceInode(PFCB Fcb)
 
 void Ext2CreateObject(PFCB Fcb, UNUSED PFILE_OBJECT FileObject)
 {
-	Ext2ReferenceInode(Fcb);
+	//Ext2ReferenceInode(Fcb);
+
+	// TODO: we don't need to do this now do we?  We already call Reference after
+	// CreateObject.
+	(void) Fcb;
 }
 
 void Ext2DereferenceInode(PFCB Fcb)
@@ -128,6 +182,40 @@ void Ext2DereferenceInode(PFCB Fcb)
 	{
 		// TODO: Freshly dereferenced, add it to the to-be-reclaimed list.
 		Ext2FreeInode(Fcb);
+	}
+}
+
+void Ext2AddLinkToInode(PFCB Fcb)
+{
+	PREP_EXT;
+
+	ExAcquireFastMutex(&Ext->InodeDataMutex, false);
+	Ext->InodeDataIsDirty = true;
+	Ext->Inode.LinkCount++;
+	ExReleaseFastMutex(&Ext->InodeDataMutex);
+}
+
+void Ext2RemoveLinkForInode(PFCB Fcb, bool KeepAlive)
+{
+	PREP_EXT;
+
+	ExAcquireFastMutex(&Ext->InodeDataMutex, false);
+
+	ASSERT(Ext->Inode.LinkCount > 0 && "Why is the link count already 0?");
+	if (Ext->Inode.LinkCount == 0) {
+		ExReleaseFastMutex(&Ext->InodeDataMutex);
+		return;
+	}
+
+	Ext->InodeDataIsDirty = true;
+	Ext->Inode.LinkCount--;
+
+	ExReleaseFastMutex(&Ext->InodeDataMutex);
+
+	if (Ext->Inode.LinkCount == 0 && !KeepAlive)
+	{
+		DbgPrint("TODO: Inode %u got link count equal to zero, supposed to delete it.", Ext->InodeNumber);
+		// TODO
 	}
 }
 
@@ -188,7 +276,12 @@ BSTATUS Ext2ReadInode(PEXT2_FILE_SYSTEM FileSystem, PFCB Fcb)
 	return STATUS_SUCCESS;
 }
 
-BSTATUS Ext2OpenInode(PEXT2_FILE_SYSTEM FileSystem, uint32_t InodeNumber, PFCB* OutFcb)
+BSTATUS Ext2pOpenInode(
+	PEXT2_FILE_SYSTEM FileSystem,
+	uint32_t InodeNumber,
+	PFCB* OutFcb,
+	bool ReadFromDisk
+)
 {
 	// Check if it exists in the file system at all.
 	if (InodeNumber >= FileSystem->SuperBlock.InodeCount)
@@ -223,12 +316,45 @@ Retry:
 	if (!Fcb)
 		return STATUS_INSUFFICIENT_MEMORY;
 
-	// Now read.
-	Status = Ext2ReadInode(FileSystem, Fcb);
-	if (FAILED(Status))
+	// Now read, if needed
+	if (ReadFromDisk)
 	{
-		Ext2DereferenceInode(Fcb);
-		return Status;
+		Status = Ext2ReadInode(FileSystem, Fcb);
+		if (FAILED(Status))
+		{
+			Ext2DereferenceInode(Fcb);
+			return Status;
+		}
+	}
+	else
+	{
+		PREP_EXT;
+
+		EXT2_BLOCK_GROUP_DESCRIPTOR Descriptor;
+		memset(&Ext->Inode, 0, sizeof Ext->Inode);
+
+		// Properties will be set by the caller ...
+		// However, we will need to calculate the write-back address.
+
+		// Determine which block group this inode belongs to.
+		uint32_t InodeNo = InodeNumber - 1;
+
+		uint32_t InodesPerGroup = FileSystem->SuperBlock.InodesPerGroup;
+		uint32_t BlockGroup = InodeNo / InodesPerGroup;
+
+		Status = Ext2ReadBlockGroupDescriptor(FileSystem, BlockGroup, &Descriptor);
+		if (FAILED(Status))
+			return Status;
+
+		// Get the block group's inode table address and the
+		// inode's index within that block group table.
+		uint32_t InodeTableAddr  = Descriptor.InodeTableBlockId;
+		uint32_t InodeTableIndex = InodeNo % InodesPerGroup;
+
+		// And finally, actually calculate the address.
+		uint64_t Address = BLOCK_ADDRESS(InodeTableAddr, FileSystem) + InodeTableIndex * FileSystem->InodeSize;
+
+		Ext->InodeWritebackAddress = Address;
 	}
 
 	// The inode has been read, let's add it to the tree.
@@ -248,6 +374,16 @@ Retry:
 
 	*OutFcb = Fcb;
 	return STATUS_SUCCESS;
+}
+
+BSTATUS Ext2OpenInode(PEXT2_FILE_SYSTEM FileSystem, uint32_t InodeNumber, PFCB* OutFcb)
+{
+	return Ext2pOpenInode(
+		FileSystem,
+		InodeNumber,
+		OutFcb,
+		true     // ReadFromDisk
+	);
 }
 
 static BSTATUS Ext2pEnsureBlockIsAllocated(
@@ -599,4 +735,106 @@ BSTATUS Ext2TouchFile(PFCB Fcb, bool IsWrite)
 	// TODO
 	DbgPrint("TODO: Ext2TouchFile(%p, %s)", Fcb, IsWrite ? "WRITE" : "READ");
 	return STATUS_SUCCESS;
+}
+
+// Creates an inode with an optional size.
+BSTATUS Ext2CreateInode(
+	PEXT2_FILE_SYSTEM FileSystem,
+	PFCB* OutFcb,
+	uint64_t AllocationSize,
+	uint32_t FileType,
+	uint32_t BlockGroupHint
+)
+{
+	BSTATUS Status;
+
+	// First, make sure that the allocation size is valid.
+	if (AllocationSize >= 0x100000000 && FileSystem->SuperBlock.Version == 0)
+	{
+		DbgPrint("Ext2Resize: Cannot create a file > 4 GiB on version 0 ext2 partitions.");
+		return STATUS_INSUFFICIENT_SPACE;
+	}
+
+	// Try to allocate an inode.
+	uint32_t InodeNumber = 0;
+	Status = Ext2AllocateInode(
+		FileSystem,
+		BlockGroupHint,
+		&InodeNumber
+	);
+
+	if (FAILED(Status))
+	{
+		DbgPrint("Ext2: Could not allocate inode: %s", RtlGetStatusString(Status));
+		return Status;
+	}
+
+#ifdef DEBUG
+	// Ensure it DOESN'T exist within the tree, yet.
+	AcquireInodeTreeMutex(FileSystem);
+
+	PRBTREE_ENTRY Entry = LookUpItemRbTree(&FileSystem->InodeTree, InodeNumber);
+	ASSERT(!Entry && "This inode should not be cached within the inode tree.");
+
+	ReleaseInodeTreeMutex(FileSystem);
+#endif
+
+	// We will have to allocate the inode's FCB, too.
+	PFCB Fcb = NULL;
+	Status = Ext2pOpenInode(
+		FileSystem,
+		InodeNumber,
+		&Fcb,
+		false     // ReadFromDisk
+	);
+
+	if (FAILED(Status))
+	{
+		// TODO: we should probably free it here.
+
+		DbgPrint("Ext2: Could not allocate FCB for inode: %s", RtlGetStatusString(Status));
+		return Status;
+	}
+
+	// OK, now actually fill in the details.
+	PREP_EXT;
+
+	uint16_t InodeMode;
+
+	InodeMode = Ext2FileTypeToInodeMode(FileType);
+
+	// TODO: A proper permission system.  For now, we'll provide some defaults.
+	InodeMode |= EXT2_S_IRUSR | EXT2_S_IWUSR | EXT2_S_IXUSR;
+	InodeMode |= EXT2_S_IRGRP | EXT2_S_IROTH;
+
+	if (FileType == FILE_TYPE_DIRECTORY) {
+		InodeMode |= EXT2_S_IXGRP | EXT2_S_IXOTH;
+	}
+
+	Ext->InodeDataIsDirty = true;
+	Ext->Inode.Mode = InodeMode;
+	Ext->Inode.Uid = 0; // Corresponds to the root user on Linux systems.
+	Ext->Inode.Gid = 0; // Unspecified.
+
+	// TODO: Specify proper times by querying the current time.
+	// We'll specify 12/01/2026 for now.
+	Ext->Inode.AccessTime = 1796083200;
+	Ext->Inode.CreateTime = 1796083200;
+	Ext->Inode.ModifyTime = 1796083200;
+
+	// Link count is 0 until they add it to a directory.
+	Ext->Inode.LinkCount = 0;
+
+	// Set the initial size.  Note that since our implementation of the ext2 file system
+	// depends on sparse block allocation, we only need to specify the size.
+	Ext->Inode.Size = (uint32_t) AllocationSize;
+	if (FileSystem->SuperBlock.Version != 0) {
+		Ext->Inode.SizeUpper = (uint32_t)(AllocationSize >> 32);
+	}
+
+	Fcb->FileLength = AllocationSize;
+	Fcb->FileType = FileType;
+
+	*OutFcb = Fcb;
+	return Status;
 }
