@@ -446,11 +446,16 @@ BSTATUS TmpParseDir(
 				DbgPrint("TmpParseDir: Failed to truncate file: %s", RtlGetStatusString(Status));
 				return IOSB_STATUS(Iosb, Status);
 			}
+
+			Iosb->ParseDir.ResultCode = IO_FILE_OVERWRITTEN;
+		}
+		else
+		{
+			Iosb->ParseDir.ResultCode = IO_FILE_OPENED;
 		}
 
 		Iosb->ParseDir.FoundFcb = InitialFcb;
 		Iosb->ParseDir.ReparsePath = NULL;
-		Iosb->ParseDir.ResultCode = IO_FILE_OPENED;
 
 		if (CreateDisposition == IO_SUPERSEDE)
 		{
@@ -559,12 +564,16 @@ BSTATUS TmpParseDir(
 			FcbToRemove = DirEntry->Fcb;
 			DirEntry->Fcb = NewFcb;
 			TmpAddLink(NewFcb);
+			Iosb->ParseDir.ResultCode = IO_FILE_SUPERSEDED;
+		}
+		else
+		{
+			TmpReferenceFcb(DirEntry->Fcb);
 		}
 
 		// Path name matched, so return the new FCB.
 		ASSERT(DirEntry->ParentFcb == InitialFcb);
 
-		TmpReferenceFcb(DirEntry->Fcb);
 		Iosb->ParseDir.FoundFcb = DirEntry->Fcb;
 		Iosb->ParseDir.ReparsePath = ParsePath + Match;
 		KeReleaseMutex(&Ext->Lock);
@@ -611,6 +620,7 @@ BSTATUS TmpParseDir(
 
 	Iosb->ParseDir.FoundFcb = NewFcb;
 	Iosb->ParseDir.ReparsePath = NULL;
+	Iosb->ParseDir.ResultCode = IO_FILE_CREATED;
 	KeReleaseMutex(&Ext->Lock);
 	return IOSB_STATUS(Iosb, Status);
 }
