@@ -55,3 +55,5 @@ BSTATUS Ext2AllocateInode(
 	uint32_t BlockGroupHint,
 	uint32_t* OutInodeNumber
 );
+
+void Ext2UpdateBlockCountAfterAllocation(PFCB Fcb, uint32_t BlockCountToAdd);

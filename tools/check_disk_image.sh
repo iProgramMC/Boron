@@ -13,6 +13,10 @@ rm -f ./.vdiske2temp.img
 
 dd if=./vdiske2.img of=./.vdiske2temp.img bs=512 skip="$PARTITION_START"
 
+echo "Dumping info about ext2 partition..."
+dumpe2fs -h ./.vdiske2temp.img
+
+echo "Checking it now..."
 e2fsck -f -v -n ./.vdiske2temp.img
 
 rm -f ./.vdiske2temp.img

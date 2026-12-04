@@ -388,6 +388,16 @@ BSTATUS Ext2OpenInode(PEXT2_FILE_SYSTEM FileSystem, uint32_t InodeNumber, PFCB* 
 	);
 }
 
+void Ext2UpdateBlockCountAfterAllocation(PFCB Fcb, uint32_t BlockCountToAdd)
+{
+	PREP_EXT;
+	ExAcquireFastMutex(&Ext->InodeDataMutex, false);
+
+	Ext->Inode.BlockCount += BlockCountToAdd * (Ext->OwnerFS->BlockSize / EXT2_DISK_BLOCK_SIZE);
+
+	ExReleaseFastMutex(&Ext->InodeDataMutex);
+}
+
 static BSTATUS Ext2pEnsureBlockIsAllocated(
 	PEXT2_FILE_SYSTEM FileSystem,
 	uint32_t* LastBlockHint,
@@ -482,6 +492,10 @@ static BSTATUS Ext2pFindOnDiskBlockIndirect(
 			&Ext->InodeDataMutex
 		);
 
+		if (*OutAllocatedBlock) {
+			Ext2UpdateBlockCountAfterAllocation(Fcb, 1);
+		}
+
 		if (FAILED(Status)) {
 			return Status;
 		}
@@ -513,14 +527,19 @@ static BSTATUS Ext2pFindOnDiskBlockIndirect(
 		}
 
 		// It's zero, so allocate a new block and write it back.
+		bool AllocatedABlock = false;
 		Status = Ext2pEnsureBlockIsAllocated(
 			FileSystem,
 			&Ext->LastAllocatedBlockNumber,
 			&BlockNumber,
 			OutAllocatedBlock,
-			NULL,     // OutAllocatedABlock2
+			&AllocatedABlock,
 			NULL      // InodeDataMutex
 		);
+
+		if (AllocatedABlock) {
+			Ext2UpdateBlockCountAfterAllocation(Fcb, 1);
+		}
 
 		if (FAILED(Status)) {
 			return Status;
@@ -577,6 +596,10 @@ BSTATUS Ext2FindOnDiskBlock(
 				&Ext->InodeDataIsDirty,
 				&Ext->InodeDataMutex
 			);
+
+			if (*OutAllocatedBlock) {
+				Ext2UpdateBlockCountAfterAllocation(Fcb, 1);
+			}
 
 			if (FAILED(Status)) {
 				return Status;

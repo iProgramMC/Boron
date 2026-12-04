@@ -124,6 +124,9 @@ EXT2_BLOCK_GROUP_DESCRIPTOR, *PEXT2_BLOCK_GROUP_DESCRIPTOR;
 
 static_assert(sizeof(EXT2_BLOCK_GROUP_DESCRIPTOR) == 32);
 
+// The size of a block as per BlockCount.
+#define EXT2_DISK_BLOCK_SIZE 512
+
 typedef struct _EXT2_INODE
 {
 	uint16_t Mode;

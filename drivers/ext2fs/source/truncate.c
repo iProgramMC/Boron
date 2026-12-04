@@ -464,7 +464,7 @@ Fail:
 
 	if (SUCCEEDED(Status))
 	{
-		uint32_t SectorsPerBlock = FileSystem->BlockSize / 512;
+		uint32_t SectorsPerBlock = FileSystem->BlockSize / EXT2_DISK_BLOCK_SIZE;
 		uint32_t SectorsFreed = (uint32_t)(SectorsPerBlock * BlocksFreedCount);
 
 		if (Ext->Inode.BlockCount < SectorsFreed) {

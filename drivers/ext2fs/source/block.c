@@ -136,15 +136,16 @@ static BSTATUS Ext2pAllocateBlocksInBlockGroup(
 	bool EndAllocation = false;
 
 	uint32_t BlocksInThisBitmap = FileSystem->BlockSize * 8;
+
 	if (BlockGroupIndex == BlockGroupCount - 1)
 	{
 		// The last block is a special case.
 		uint32_t FirstInGroup = Ext2pGetFirstBlockInGroup(FileSystem, BlockGroupIndex);
 		BlocksInThisBitmap = FileSystem->SuperBlock.BlockCount - FirstInGroup;
-
-		if (BlocksInThisBitmap >= FileSystem->SuperBlock.BlocksPerGroup)
-			BlocksInThisBitmap = FileSystem->SuperBlock.BlocksPerGroup;
 	}
+
+	if (BlocksInThisBitmap >= FileSystem->SuperBlock.BlocksPerGroup)
+		BlocksInThisBitmap = FileSystem->SuperBlock.BlocksPerGroup;
 
 	if (BlockIndex >= BlocksInThisBitmap)
 		BlockIndex = 0;
