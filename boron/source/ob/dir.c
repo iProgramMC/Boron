@@ -487,7 +487,7 @@ BSTATUS ObpDebugDirectory(void* DirP)
 		POBJECT_HEADER ChildHeader = CONTAINING_RECORD(Entry, OBJECT_HEADER, DirectoryListEntry);
 		POBJECT_TYPE ChildType = ChildHeader->NonPagedObjectHeader->ObjectType;
 
-		DbgPrint("\t%-20s:\t %s", ChildHeader->ObjectName, OBJECT_GET_HEADER(ChildType)->ObjectName);
+		DbgPrint("\t%-20s:\t %p  %s", ChildHeader->ObjectName, ChildHeader->Body, OBJECT_GET_HEADER(ChildType)->ObjectName);
 
 		NumEntries++;
 
