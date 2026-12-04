@@ -296,7 +296,7 @@ BSTATUS CcWriteFileMdlFcb(
 		Size -= CopyAmount;
 	}
 
-	ExAcquireFastMutex(&Fcb->CacheInfo.ViewCacheMutex, false);
+	ExReleaseFastMutex(&Fcb->CacheInfo.ViewCacheMutex);
 	return STATUS_SUCCESS;
 }
 
