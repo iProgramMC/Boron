@@ -370,6 +370,8 @@ Retry:
 		goto Retry;
 	}
 
+	EXT(Fcb)->AddedToInodeTree = true;
+
 	ReleaseInodeTreeMutex(FileSystem);
 
 	*OutFcb = Fcb;

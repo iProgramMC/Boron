@@ -30,6 +30,10 @@ FORCE_INLINE uint64_t Ext2FileSize(PFCB Fcb)
 {
 	PREP_EXT;
 
+	if (!Ext->OwnerFS) {
+		DbgPrint("Fcb %p has null ownerfs?  Refcount is %d", Fcb, Ext->ReferenceCount);
+		ASSERT(false);
+	}
 	if (Ext->OwnerFS->SuperBlock.Version == 0)
 		return Ext->Inode.Size;
 	else
