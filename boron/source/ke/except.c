@@ -194,28 +194,6 @@ void KeOnPageFault(PKREGISTERS TrapFrame)
 			// TODO: Send a segmentation fault signal?
 			// TODO: Kill this thread immediately?
 		}
-
-		// Check if we are probing.
-		if (Thread && Thread->Probing)
-		{
-			// Instead of crashing, just modify the trap frame to point to the return
-			// instruction of MmProbeAddressSubEarlyReturn, and RAX to return STATUS_FAULT.
-		#ifdef TARGET_AMD64
-			TrapFrame->rip = (uint64_t) MmProbeAddressSubEarlyReturn;
-			TrapFrame->rax = (uint64_t) STATUS_FAULT;
-			return;
-		#elif defined TARGET_I386
-			TrapFrame->Eip = (uint32_t) MmProbeAddressSubEarlyReturn;
-			TrapFrame->Eax = (uint32_t) STATUS_FAULT;
-			return;
-		#elif defined TARGET_ARM
-			TrapFrame->Lr = (uint32_t) MmProbeAddressSubEarlyReturn;
-			TrapFrame->R0 = (uint32_t) STATUS_FAULT;
-			return;
-		#else
-			#error Hey!
-		#endif
-		}
 		*/
 	}
 

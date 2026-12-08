@@ -115,12 +115,6 @@ struct KTHREAD_tag
 	// Whether this thread is a user thread controlled by Ps.
 	bool IsUserThread;
 
-	// Whether the thread is in MmProbeAddress.  This value is preserved
-	// because we don't want to disable interrupts during the probe, but
-	// we also don't want other threads' invalid page faults to jump to
-	// the alternative exit.
-	bool Probing;
-
 	// Whether or not to "steal" this thread on another processor. Used
 	// when exiting a wait.
 	bool DontSteal;

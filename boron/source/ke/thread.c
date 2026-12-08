@@ -62,7 +62,6 @@ void KiInitializeThread(PKTHREAD Thread, void* KernelStack, size_t KernelStackSi
 
 	Thread->LastProcessor = KeGetCurrentPRCB()->Id;
 	Thread->DontSteal = false;
-	Thread->Probing = false;
 	Thread->Suspended = true;
 
 	// Add thread to process' thread list.
