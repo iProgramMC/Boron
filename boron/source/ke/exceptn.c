@@ -65,6 +65,26 @@ PKEXCEPTION_CONTEXT KeFinishExceptionContext(bool Failure)
 		ListEntry
 	);
 
+#ifdef DEBUG
+	if ((uintptr_t) ExceptionContext->ListEntry.Flink < MM_KERNEL_SPACE_BASE ||
+		(uintptr_t) ExceptionContext->ListEntry.Blink < MM_KERNEL_SPACE_BASE)
+	{
+		KeCrash(
+			"Corrupted exception context (%p, %p)",
+			ExceptionContext->ListEntry.Flink,
+			ExceptionContext->ListEntry.Blink
+		);
+	}
+
+	if (ExceptionContext->Ipl < 0 || ExceptionContext->Ipl > IPL_DPC)
+	{
+		KeCrash(
+			"Exceptions may not be used at IPL %d (corrupted state?)",
+			ExceptionContext->Ipl
+		);
+	}
+#endif
+
 	RemoveEntryList(&ExceptionContext->ListEntry);
 
 	KeEndAutoreleasePool(&ExceptionContext->AutoreleasePool);

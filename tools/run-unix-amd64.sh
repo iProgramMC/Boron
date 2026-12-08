@@ -16,4 +16,5 @@ qemu-system-x86_64 \
     -boot d \
     -cdrom build/image.amd64.iso \
     -debugcon stdio \
+    -d int -D keep/testlog.txt -M smm=off \
     $DRIVE_SPECIFICATION

@@ -62,6 +62,9 @@ KEXCEPTION_CONTEXT, *PKEXCEPTION_CONTEXT;
 // Try-catch statements MUST end with OR_RETHROW unless it's impossible for exceptions
 // to be thrown, other than the expected ones.
 //
+// PROGRAMMING NOTE: **You may not return from a try block.** You may do so from a
+// catch block, but not from a try block.
+//
 #define __KE_CAT_IMPL(a, b) a ## b
 #define __KE_CAT(a, b) __KE_CAT_IMPL(a, b)
 #define TRYL(Line, Arc)                                              \
@@ -113,6 +116,11 @@ KEXCEPTION_CONTEXT, *PKEXCEPTION_CONTEXT;
 #define OR_RETHROW else { \
 	KeThrowWithMessage(KeGetCurrentThread()->ExceptionStatus, "Rethrow from %s:%d", __FILE__, __LINE__); \
 }
+
+//
+// KeGetExceptionStatus() allows for the fetching of the current execution code.
+//
+#define KeGetExceptionStatus() KeGetCurrentThread()->ExceptionStatus
 
 //
 // Throws an exception and returns to the site of the last try/catch block.
