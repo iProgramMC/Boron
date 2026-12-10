@@ -180,6 +180,30 @@ void KeThrow(BSTATUS Status)
 	LONGJMP(Context->ResumeFrame);
 }
 
+#ifdef DEBUG
+NO_RETURN
+void KeRethrowDebug(const char* SourceFileName, int SourceLineNumber)
+#else
+NO_RETURN
+void KeRethrow()
+#endif
+{
+#ifdef DEBUG
+	PKTHREAD Thread = KeGetCurrentThread();
+	DbgPrint(
+		"KeRethrowDebug: %s:%d   Rethrowing exception %d (%s)",
+		SourceFileName,
+		SourceLineNumber,
+		Thread->ExceptionStatus,
+		RtlGetStatusString(Thread->ExceptionStatus)
+	);
+#endif
+
+	// The exception status and parameters are not modified.
+	PKEXCEPTION_CONTEXT Context = KeFinishExceptionContext(true);
+	LONGJMP(Context->ResumeFrame);
+}
+
 NO_RETURN
 void KeThrowWithMessage(BSTATUS Status, const char* Format, ...)
 {

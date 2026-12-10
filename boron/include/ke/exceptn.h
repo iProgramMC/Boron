@@ -136,9 +136,15 @@ ACCESS_VIOLATION_PARAMETERS, *PACCESS_VIOLATION_PARAMETERS;
 //
 // OR_RETHROW allows for the rethrowing of exceptions that haven't been handled.
 //
+#ifdef DEBUG
 #define OR_RETHROW else { \
-	KeThrowWithMessage(KeGetCurrentThread()->ExceptionStatus, "Rethrow from %s:%d", __FILE__, __LINE__); \
+	KeRethrowDebug(__FILE__, __LINE__); \
 }
+#else
+#define OR_RETHROW else { \
+	KeRethrow(); \
+}
+#endif
 
 //
 // KeGetExceptionStatus() allows for the fetching of the current exception code.
@@ -161,6 +167,17 @@ ACCESS_VIOLATION_PARAMETERS, *PACCESS_VIOLATION_PARAMETERS;
 //
 NO_RETURN
 void KeThrow(BSTATUS Status);
+
+//
+// Re-throws a previous exception.
+//
+#ifdef DEBUG
+NO_RETURN
+void KeRethrowDebug(const char* SourceFileName, int SourceLineNumber);
+#else
+NO_RETURN
+void KeRethrow();
+#endif
 
 //
 // Throws an exception with additional parameters, and returns to the site
