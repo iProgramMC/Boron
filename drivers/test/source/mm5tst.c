@@ -72,7 +72,8 @@ void PerformMm5Test_()
 
 	// BaseAddress will be the Cc read.
 	// BaseAddress2 will be the uncached read.
-	Status = CcReadFileCopy(FileObject, Offset, BaseAddress, RegionSize);
+	IO_STATUS_BLOCK IoStatusBlock;
+	Status = CcReadFileCopy(FileObject, Offset, BaseAddress, RegionSize, &IoStatusBlock);
 	if (FAILED(Status))
 		KeCrash("Mm5: Cannot perform cached read from file %s: %d (%s)", FileToOpen, Status, RtlGetStatusString(Status));
 
