@@ -51,7 +51,7 @@ typedef union
 		uintptr_t Level2Index : 8;
 		uintptr_t Level1Index : 12;
 	};
-	
+
 	uintptr_t Long;
 }
 MMADDRESS_CONVERT;
@@ -143,6 +143,7 @@ MMADDRESS_CONVERT;
 // for the DFSR/IFSR, we currently only care about whether the page fault
 // was due to a write or not.
 #define MM_FAULT_WRITE (1U << 11) // RW bit
+#define MM_FAULT_USER  (1U << 30)     // fake bit we append. NOT part of IFSR/DFSR.
 #define MM_FAULT_INSNFETCH (1U << 31) // fake bit we append. NOT part of IFSR/DFSR.
 
 // strange sizes in here!
@@ -173,7 +174,7 @@ struct KREGISTERS_tag
 	uint32_t R4, R5, R6, R7;
 	uint32_t R8, R9, R10, R11;
 	uint32_t R12, R13;
-	
+
 	union {
 		struct {
 			uint32_t R14, R15;
@@ -182,7 +183,7 @@ struct KREGISTERS_tag
 			uint32_t Lr, Pc;
 		};
 	};
-	
+
 	uint32_t Cpsr;
 	uint32_t IntNumber;
 };

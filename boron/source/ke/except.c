@@ -63,6 +63,9 @@ Author:
 	} else { \
 		FaultAddress = KiReadDfar(); \
 		FaultMode = KiReadDfsr() & 0xFFFF; \
+	} \
+	if (FaultPC < MM_USER_SPACE_END) { \
+		FaultMode |= MM_FAULT_USER; \
 	}
 
 #else
