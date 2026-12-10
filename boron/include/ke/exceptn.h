@@ -154,7 +154,7 @@ ACCESS_VIOLATION_PARAMETERS, *PACCESS_VIOLATION_PARAMETERS;
 // KeGetAccessViolationParameters() allows for the fetching of the current
 // access violation exception parameters.
 //
-#define KeGetAccessViolationParameters() &KeGetCurrentThread()->AccessViolationParameters
+#define KeGetAccessViolationParameters() (&KeGetCurrentThread()->AccessViolationParameters)
 
 //
 // Throws an exception and returns to the site of the last try/catch block.
