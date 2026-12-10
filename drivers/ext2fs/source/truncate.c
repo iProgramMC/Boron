@@ -27,6 +27,7 @@ static BSTATUS Ext2pFreeIndirectBlockLevel(
 {
 	ASSERT(LevelNumber < 4);
 	BSTATUS Status = STATUS_SUCCESS;
+	IO_STATUS_BLOCK IoStatusBlock;
 
 	if (BlockIndex == 0 || LevelNumber == 0)
 	{
@@ -69,7 +70,8 @@ static BSTATUS Ext2pFreeIndirectBlockLevel(
 					WriteBackAddress,
 					&FileSystem->TempPageSizeBufferMdl.Base,
 					MdlOffset,
-					RegionSize
+					RegionSize,
+					&IoStatusBlock
 				);
 
 				if (FAILED(Status))
@@ -91,7 +93,8 @@ static BSTATUS Ext2pFreeIndirectBlockLevel(
 				BlockAddress,
 				&FileSystem->TempPageSizeBufferMdl.Base,
 				MdlOffset,
-				RegionSize
+				RegionSize,
+				&IoStatusBlock
 			);
 
 			if (FAILED(Status))
@@ -151,6 +154,7 @@ static BSTATUS Ext2pFreePartialIndirectBlockLevel(
 {
 	ASSERT(LevelNumber < 4);
 	BSTATUS Status = STATUS_SUCCESS;
+	IO_STATUS_BLOCK IoStatusBlock;
 
 	if (BlockIndex == 0 || LevelNumber == 0)
 	{
@@ -200,7 +204,8 @@ static BSTATUS Ext2pFreePartialIndirectBlockLevel(
 					WriteBackAddress,
 					&FileSystem->TempPageSizeBufferMdl.Base,
 					MdlOffset,
-					RegionSize
+					RegionSize,
+					&IoStatusBlock
 				);
 
 				if (FAILED(Status))
@@ -221,7 +226,8 @@ static BSTATUS Ext2pFreePartialIndirectBlockLevel(
 				BlockAddress,
 				&FileSystem->TempPageSizeBufferMdl.Base,
 				MdlOffset,
-				RegionSize
+				RegionSize,
+				&IoStatusBlock
 			);
 
 			if (FAILED(Status))
@@ -319,6 +325,7 @@ static void Ext2pSetFileSizeFcb(PFCB Fcb, uint64_t NewLength)
 BSTATUS Ext2ResizeFile(PFCB Fcb, uint64_t NewLength)
 {
 	BSTATUS Status = STATUS_SUCCESS;
+	IO_STATUS_BLOCK IoStatusBlock;
 	PREP_EXT;
 	PEXT2_FILE_SYSTEM FileSystem = Ext->OwnerFS;
 
@@ -490,7 +497,8 @@ Fail:
 				NewLength,
 				NULL,  // Mdl -- write zeroes
 				0,     // MdlOffset
-				Length
+				Length,
+				&IoStatusBlock
 			);
 
 			if (FAILED(Status)) {

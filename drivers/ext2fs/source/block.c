@@ -27,11 +27,13 @@ BSTATUS Ext2ReadBlockGroupDescriptor(
 
 	Address += BlockGroup * sizeof(EXT2_BLOCK_GROUP_DESCRIPTOR);
 
+	IO_STATUS_BLOCK IoStatusBlock;
 	return CcReadFileCopy(
 		FileSystem->File,
 		Address,
 		Descriptor,
-		sizeof *Descriptor
+		sizeof *Descriptor,
+		&IoStatusBlock
 	);
 }
 
@@ -49,11 +51,13 @@ BSTATUS Ext2WriteBlockGroupDescriptor(
 
 	Address += BlockGroup * sizeof(EXT2_BLOCK_GROUP_DESCRIPTOR);
 
+	IO_STATUS_BLOCK IoStatusBlock;
 	return CcWriteFileCopy(
 		FileSystem->File,
 		Address,
 		Descriptor,
-		sizeof *Descriptor
+		sizeof *Descriptor,
+		&IoStatusBlock
 	);
 }
 
@@ -115,12 +119,14 @@ static BSTATUS Ext2pAllocateBlocksInBlockGroup(
 	ExAcquireFastMutex(&FileSystem->TempBlockSizeBufferMutex, false);
 
 	uint64_t BlockBitmapAddress = (uint64_t) FileSystem->BlockSize * Descriptor.BlockBitmapBlockId;
+	IO_STATUS_BLOCK IoStatusBlock;
 	Status = CcReadFileMdl(
 		FileSystem->File,
 		BlockBitmapAddress,
 		FileSystem->TempBlockSizeBufferMdl,
 		0, // MdlOffset
-		FileSystem->BlockSize
+		FileSystem->BlockSize,
+		&IoStatusBlock
 	);
 
 	if (FAILED(Status))
@@ -233,7 +239,8 @@ static BSTATUS Ext2pAllocateBlocksInBlockGroup(
 			BlockBitmapAddress,
 			FileSystem->TempBlockSizeBufferMdl,
 			0, // MdlOffset
-			FileSystem->BlockSize
+			FileSystem->BlockSize,
+			&IoStatusBlock
 		);
 
 		if (FAILED(Status))
@@ -483,11 +490,13 @@ BSTATUS Ext2FreeBlock(
 
 	// Since CcReadFile/CcWriteFile support arbitrary sized writes (even if the underlying block
 	// devices don't), we can just do this, and it'll translate to a block-size write later.
+	IO_STATUS_BLOCK IoStatusBlock;
 	Status = CcReadFileCopy(
 		FileSystem->File,
 		Address,
 		&AllocationBitmap,
-		sizeof AllocationBitmap
+		sizeof AllocationBitmap,
+		&IoStatusBlock
 	);
 
 	if (FAILED(Status))
@@ -513,7 +522,8 @@ BSTATUS Ext2FreeBlock(
 		FileSystem->File,
 		Address,
 		&AllocationBitmap,
-		sizeof AllocationBitmap
+		sizeof AllocationBitmap,
+		&IoStatusBlock
 	);
 
 	if (FAILED(Status))

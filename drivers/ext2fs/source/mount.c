@@ -29,9 +29,28 @@ BSTATUS Ext2Mount(PDEVICE_OBJECT BackingDevice, PFILE_OBJECT BackingFile, POBJEC
 		return Status;
 
 	// Read the super block into it.
-	Status = CcReadFileCopy(BackingFile, 1024, &FileSystem->SuperBlock, sizeof(EXT2_SUPERBLOCK));
+	IO_STATUS_BLOCK IoStatusBlock;
+	Status = CcReadFileCopy(
+		BackingFile,
+		1024,
+		&FileSystem->SuperBlock,
+		sizeof(EXT2_SUPERBLOCK),
+		&IoStatusBlock
+	);
 	if (FAILED(Status))
 		goto Failure;
+
+	if (IoStatusBlock.BytesRead != sizeof(EXT2_SUPERBLOCK))
+	{
+		DbgPrint(
+			"%s: Didn't fully read %zu bytes, only %zu! (%s:%d)",
+			__func__,
+			sizeof(EXT2_SUPERBLOCK),
+			IoStatusBlock.BytesRead,
+			__FILE__,
+			__LINE__
+		);
+	}
 
 	Sb = &FileSystem->SuperBlock;
 

@@ -140,6 +140,7 @@ BSTATUS Ext2CreateLink(
 )
 {
 	BSTATUS Status;
+	IO_STATUS_BLOCK IoStatusBlock;
 	PFCB InitialFcb = DirectoryObject->Fcb;
 	PEXT2_FILE_SYSTEM FileSystem = EXT(InitialFcb)->OwnerFS;
 
@@ -204,7 +205,8 @@ BSTATUS Ext2CreateLink(
 				DirectoryObject,
 				NewEntryOffset,
 				&DirEnt,
-				sizeof DirEnt
+				sizeof DirEnt,
+				&IoStatusBlock
 			);
 
 			if (FAILED(Status))
@@ -239,8 +241,18 @@ BSTATUS Ext2CreateLink(
 				DirectoryObject,
 				Offset,
 				&DirEnt,
-				sizeof(EXT2_DIRENT)
+				sizeof(EXT2_DIRENT),
+				&IoStatusBlock
 			);
+
+			if (FAILED(Status))
+			{
+				DbgPrint(
+					"Ext2: Could not read a directory entry: %s. ",
+					RtlGetStatusString(Status)
+				);
+				return Status;
+			}
 		}
 
 		size_t NameLength = DirEnt.NameLength;
@@ -316,7 +328,8 @@ BSTATUS Ext2CreateLink(
 		DirectoryObject,
 		NewEntryOffset,
 		&NewDirEnt,
-		sizeof(NewDirEnt)
+		sizeof(NewDirEnt),
+		&IoStatusBlock
 	);
 
 	if (FAILED(Status))
@@ -331,7 +344,8 @@ BSTATUS Ext2CreateLink(
 		DirectoryObject,
 		NewEntryOffset + sizeof(EXT2_DIRENT),
 		ParsePath,
-		ParsePathLength
+		ParsePathLength,
+		&IoStatusBlock
 	);
 
 	if (FAILED(Status))
@@ -347,7 +361,8 @@ BSTATUS Ext2CreateLink(
 		DirectoryObject,
 		Offset,
 		&DirEnt,
-		sizeof(DirEnt)
+		sizeof(DirEnt),
+		&IoStatusBlock
 	);
 
 	if (FAILED(Status))
@@ -361,7 +376,8 @@ BSTATUS Ext2CreateLink(
 			DirectoryObject,
 			Offset,
 			&DirEnt,
-			sizeof(DirEnt)
+			sizeof(DirEnt),
+			&IoStatusBlock
 		);
 
 		goto FailureCase;
@@ -576,7 +592,8 @@ TryAgain:
 				FileObject,
 				OldOffset,
 				&NewInodeNumber,
-				sizeof(NewInodeNumber)
+				sizeof(NewInodeNumber),
+				&Iosb2
 			);
 
 			if (FAILED(Status))

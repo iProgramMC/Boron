@@ -27,6 +27,7 @@ BSTATUS Ext2pAllocateInodeInsideBlockGroup(
 {
 	BSTATUS Status;
 	EXT2_BLOCK_GROUP_DESCRIPTOR Descriptor;
+	IO_STATUS_BLOCK IoStatusBlock;
 
 	// Read the block group descriptor.
 	Status = Ext2ReadBlockGroupDescriptor(
@@ -57,7 +58,8 @@ BSTATUS Ext2pAllocateInodeInsideBlockGroup(
 		InodeBitmapAddress,
 		FileSystem->TempBlockSizeBufferMdl,
 		0, // MdlOffset
-		FileSystem->BlockSize
+		FileSystem->BlockSize,
+		&IoStatusBlock
 	);
 
 	if (FAILED(Status))
@@ -124,7 +126,8 @@ BSTATUS Ext2pAllocateInodeInsideBlockGroup(
 			InodeBitmapAddress,
 			FileSystem->TempBlockSizeBufferMdl,
 			0, // MdlOffset
-			FileSystem->BlockSize
+			FileSystem->BlockSize,
+			&IoStatusBlock
 		);
 
 		if (FAILED(Status))

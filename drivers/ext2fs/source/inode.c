@@ -244,12 +244,14 @@ BSTATUS Ext2ReadInode(PEXT2_FILE_SYSTEM FileSystem, PFCB Fcb)
 	uint32_t InodeTableIndex = InodeNo % InodesPerGroup;
 
 	// And finally, read.
+	IO_STATUS_BLOCK IoStatusBlock;
 	uint64_t Address = BLOCK_ADDRESS(InodeTableAddr, FileSystem) + InodeTableIndex * FileSystem->InodeSize;
 	Status = CcReadFileCopy(
 		FileSystem->File,
 		Address,
 		&Ext->Inode,
-		sizeof(EXT2_INODE)
+		sizeof(EXT2_INODE),
+		&IoStatusBlock
 	);
 	if (FAILED(Status))
 		return Status;
@@ -470,6 +472,7 @@ static BSTATUS Ext2pFindOnDiskBlockIndirect(
 )
 {
 	BSTATUS Status;
+	IO_STATUS_BLOCK IoStatusBlock;
 	PREP_EXT;
 
 	ASSERT(Level >= 0 && Level <= 2 && "Invalid level");
@@ -502,9 +505,10 @@ static BSTATUS Ext2pFindOnDiskBlockIndirect(
 		Status = CcWriteFileMdl(
 			FileSystem->File,
 			BLOCK_ADDRESS(*IndirectBlockPointer, FileSystem),
-			NULL,                 // Mdl
-			0,                    // MdlOffset
-			FileSystem->BlockSize // ByteCount
+			NULL,                  // Mdl
+			0,                     // MdlOffset
+			FileSystem->BlockSize, // ByteCount
+			&IoStatusBlock
 		);
 
 		if (FAILED(Status)) {
@@ -524,7 +528,13 @@ static BSTATUS Ext2pFindOnDiskBlockIndirect(
 
 		// Read the block number.
 		uint64_t Address = BLOCK_ADDRESS(BlockNumber, FileSystem);
-		Status = CcReadFileCopy(FileSystem->File, Address + 4 * SubBlockIndex, &BlockNumber, sizeof(uint32_t));
+		Status = CcReadFileCopy(
+			FileSystem->File,
+			Address + 4 * SubBlockIndex,
+			&BlockNumber,
+			sizeof(uint32_t),
+			&IoStatusBlock
+		);
 		if (FAILED(Status)) {
 			return Status;
 		}
@@ -558,16 +568,23 @@ static BSTATUS Ext2pFindOnDiskBlockIndirect(
 		Status = CcWriteFileMdl(
 			FileSystem->File,
 			BLOCK_ADDRESS(BlockNumber, FileSystem),
-			NULL,                 // Mdl
-			0,                    // MdlOffset
-			FileSystem->BlockSize // ByteCount
+			NULL,                  // Mdl
+			0,                     // MdlOffset
+			FileSystem->BlockSize, // ByteCount
+			&IoStatusBlock
 		);
 
 		if (FAILED(Status)) {
 			return Status;
 		}
 
-		Status = CcWriteFileCopy(FileSystem->File, Address + 4 * SubBlockIndex, &BlockNumber, sizeof(uint32_t));
+		Status = CcWriteFileCopy(
+			FileSystem->File,
+			Address + 4 * SubBlockIndex,
+			&BlockNumber,
+			sizeof(uint32_t),
+			&IoStatusBlock
+		);
 
 		if (FAILED(Status)) {
 			return Status;
@@ -679,6 +696,7 @@ static BSTATUS Ext2pFlushSuperBlock(PEXT2_FILE_SYSTEM FileSystem)
 	BSTATUS Status;
 	EXT2_SUPERBLOCK SuperBlock;
 
+	IO_STATUS_BLOCK IoStatusBlock;
 	if (!Ext2GetSuperBlockSnapshot(FileSystem, &SuperBlock, true, false))
 	{
 		// Clean superblock.
@@ -689,7 +707,8 @@ static BSTATUS Ext2pFlushSuperBlock(PEXT2_FILE_SYSTEM FileSystem)
 		FileSystem->File,
 		1024,
 		&SuperBlock,
-		sizeof(EXT2_SUPERBLOCK)
+		sizeof(EXT2_SUPERBLOCK),
+		&IoStatusBlock
 	);
 
 	if (FAILED(Status))
@@ -703,6 +722,7 @@ static BSTATUS Ext2pFlushSuperBlock(PEXT2_FILE_SYSTEM FileSystem)
 BSTATUS Ext2FlushMetadata(PFCB Fcb)
 {
 	BSTATUS Status = STATUS_SUCCESS;
+	IO_STATUS_BLOCK IoStatusBlock;
 	PREP_EXT;
 	PEXT2_FILE_SYSTEM FileSystem = Ext->OwnerFS;
 
@@ -732,7 +752,8 @@ BSTATUS Ext2FlushMetadata(PFCB Fcb)
 			FileSystem->File,
 			Ext->InodeWritebackAddress,
 			&InodeCopy,
-			sizeof(EXT2_INODE)
+			sizeof(EXT2_INODE),
+			&IoStatusBlock
 		);
 
 		if (FAILED(Status))
