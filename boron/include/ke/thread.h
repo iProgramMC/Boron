@@ -184,6 +184,11 @@ struct KTHREAD_tag
 
 	// Status code returned by an exception.
 	BSTATUS ExceptionStatus;
+	union
+	{
+		uintptr_t ExceptionParameters[4];
+		ACCESS_VIOLATION_PARAMETERS AccessViolationParameters;
+	};
 };
 
 #ifdef TARGET_ARM

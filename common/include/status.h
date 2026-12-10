@@ -108,6 +108,7 @@ enum
 	STATUS_INVALID_INSTRUCTION,      // The program has attempted to execute an invalid instruction.
 	STATUS_INTEGER_DIVISION_BY_ZERO, // The program has attempted to perform an integer division by zero.
 	STATUS_MULTIPLE_EXCEPTIONS,      // The program has run into an exception during the handling of another exception.
+	STATUS_PROTECTION_FAULT,         // The program has run into a general protection fault. (TODO: Improve handling)
 
 	STATUS_MAX,
 

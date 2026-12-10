@@ -106,7 +106,7 @@ void KeOnDoubleFault(PKREGISTERS TrapFrame)
 #ifdef MUST_RETURN_FROM_HANDLER
 	KePrepareThrow(TrapFrame, STATUS_MULTIPLE_EXCEPTIONS);
 #else
-	KeThrowWithMessage(STATUS_MULTIPLE_EXCEPTIONS, "Double fault at ip=%p", FaultPC);
+	KeThrowWithParameters(STATUS_MULTIPLE_EXCEPTIONS, 1, FaultPC);
 #endif
 }
 
@@ -117,7 +117,16 @@ void KeOnProtectionFault(PKREGISTERS TrapFrame)
 #ifdef MUST_RETURN_FROM_HANDLER
 	KePrepareThrow(TrapFrame, STATUS_ACCESS_VIOLATION);
 #else
-	KeThrowWithMessage(STATUS_ACCESS_VIOLATION, "Protection fault at ip=%p", FaultPC);
+
+	// TODO: Decode the instruction at FaultPC rather than just throwing...
+	KeThrowWithParameters(
+		STATUS_ACCESS_VIOLATION,
+		4, // ParameterCount
+		FaultPC,
+		(uintptr_t) 0xFFFFFFFFFFFFFFFF, // Unspecified address
+		STATUS_PROTECTION_FAULT,        // Fault reason
+		0                               // Unspecified access violation mode
+	);
 #endif
 }
 
@@ -128,7 +137,7 @@ void KeOnUndefinedInstruction(PKREGISTERS TrapFrame)
 #ifdef MUST_RETURN_FROM_HANDLER
 	KePrepareThrow(TrapFrame, STATUS_INVALID_INSTRUCTION);
 #else
-	KeThrowWithMessage(STATUS_INVALID_INSTRUCTION, "Attempt to execute invalid instruction at ip=%p", FaultPC);
+	KeThrowWithParameters(STATUS_INVALID_INSTRUCTION, 1, FaultPC);
 #endif
 }
 
@@ -139,11 +148,26 @@ void KeOnIntegerDivisionByZero(PKREGISTERS TrapFrame)
 #ifdef MUST_RETURN_FROM_HANDLER
 	KePrepareThrow(TrapFrame, STATUS_INTEGER_DIVISION_BY_ZERO);
 #else
-	KeThrowWithMessage(STATUS_INTEGER_DIVISION_BY_ZERO, "Attempt to divide by zero at ip=%p", FaultPC);
+	KeThrowWithParameters(STATUS_INTEGER_DIVISION_BY_ZERO, 1, FaultPC);
 #endif
 }
 
 extern void MmProbeAddressSubEarlyReturn();
+
+static int KeConvertHardwareFaultMode(int FaultMode)
+{
+	int Mode = 0;
+	if (FaultMode & MM_FAULT_WRITE) {
+		Mode |= ACCESS_VIOLATION_WRITE;
+	}
+	if (FaultMode & MM_FAULT_USER) {
+		Mode |= ACCESS_VIOLATION_USER;
+	}
+	if (FaultMode & MM_FAULT_INSNFETCH) {
+		Mode |= ACCESS_VIOLATION_EXECUTE;
+	}
+	return Mode;
+}
 
 void KeOnPageFault(PKREGISTERS TrapFrame)
 {
@@ -202,13 +226,14 @@ void KeOnPageFault(PKREGISTERS TrapFrame)
 	KePrepareThrow(TrapFrame, FaultReason);
 
 #else
-	KeThrowWithMessage(
-		FaultReason,
-		"Invalid page fault: thread=%p, ip=%p, faultaddr=%p, faultmode=%p",
-		Thread,
+
+	KeThrowWithParameters(
+		STATUS_ACCESS_VIOLATION,
+		4, // ParameterCount
 		FaultPC,
 		FaultAddress,
-		FaultMode
+		FaultReason,
+		KeConvertHardwareFaultMode(FaultMode)
 	);
 
 #endif

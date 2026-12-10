@@ -37,6 +37,29 @@ typedef struct
 }
 KEXCEPTION_CONTEXT, *PKEXCEPTION_CONTEXT;
 
+enum {
+	ACCESS_VIOLATION_WRITE = 1,
+	ACCESS_VIOLATION_EXECUTE = 2,
+	ACCESS_VIOLATION_USER = 4,
+};
+
+typedef struct
+{
+	// The address of the instruction that caused the access violation.
+	uintptr_t FaultPC;
+	// The address that was accessed to cause the access violation, if available.
+	uintptr_t FaultAddress;
+	// The reason the access violation exception was triggered. Some examples:
+	// - STATUS_ACCESS_VIOLATION: The memory region is unmapped.
+	// - STATUS_HARDWARE_IO_ERROR: A hardware I/O error was reported while performing the in-page
+	//   process.
+	// - STATUS_INSUFFICIENT_MEMORY: A lazy commit region couldn't be provided with a memory page.
+	BSTATUS FaultReason;
+	// Mode of failure.  See the above enum.
+	uintptr_t FaultMode;
+}
+ACCESS_VIOLATION_PARAMETERS, *PACCESS_VIOLATION_PARAMETERS;
+
 //
 // The implementation of the TRY statement.
 //
@@ -118,9 +141,20 @@ KEXCEPTION_CONTEXT, *PKEXCEPTION_CONTEXT;
 }
 
 //
-// KeGetExceptionStatus() allows for the fetching of the current execution code.
+// KeGetExceptionStatus() allows for the fetching of the current exception code.
 //
 #define KeGetExceptionStatus() KeGetCurrentThread()->ExceptionStatus
+
+//
+// KeGetExceptionParameters() allows for the fetching of the current exception parameters.
+//
+#define KeGetExceptionParameters() KeGetCurrentThread()->ExceptionParameters
+
+//
+// KeGetAccessViolationParameters() allows for the fetching of the current
+// access violation exception parameters.
+//
+#define KeGetAccessViolationParameters() &KeGetCurrentThread()->AccessViolationParameters
 
 //
 // Throws an exception and returns to the site of the last try/catch block.
@@ -129,14 +163,11 @@ NO_RETURN
 void KeThrow(BSTATUS Status);
 
 //
-// Throws an exception with an additional message.
+// Throws an exception with additional parameters, and returns to the site
+// of the last try/catch block.
 //
-#ifdef DEBUG
 NO_RETURN
-void KeThrowWithMessage(BSTATUS Status, const char* Format, ...);
-#else
-#define KeThrowWithMessage(Status, Format, ...) KeThrow(Status)
-#endif
+void KeThrowWithParameters(BSTATUS Status, int ParameterCount, ...);
 
 //
 // Checks if the exception stack has any items.

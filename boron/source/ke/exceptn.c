@@ -52,11 +52,38 @@ PKEXCEPTION_CONTEXT KeFinishExceptionContext(bool Failure)
 
 	if (Thread->ExceptionContextStack.Flink == &Thread->ExceptionContextStack)
 	{
-		KeCrash(
-			"Uncaught kernel mode exception %08x (%s)",
-			Thread->ExceptionStatus,
-			RtlGetStatusString(Thread->ExceptionStatus)
-		);
+		if (Thread->ExceptionStatus == STATUS_ACCESS_VIOLATION)
+		{
+			PACCESS_VIOLATION_PARAMETERS Parameters = &Thread->AccessViolationParameters;
+			KeCrash(
+				"Uncaught access violation exception\n"
+				" * Program counter:  %p\n"
+				" * Accessed address: %p\n"
+				" * Fault status:     %d (%s)\n"
+				" * Fault type:       %s (%s)",
+				Parameters->FaultPC,
+				Parameters->FaultAddress,
+				Parameters->FaultReason,
+				RtlGetStatusString(Parameters->FaultReason),
+				(Parameters->FaultMode & ACCESS_VIOLATION_EXECUTE) ? "Execute" :
+				(Parameters->FaultMode & ACCESS_VIOLATION_WRITE) ? "Write" : "Read",
+				(Parameters->FaultMode & ACCESS_VIOLATION_USER) ? "User mode" : "Kernel mode"
+			);
+		}
+		else
+		{
+			uintptr_t* Parameters = Thread->ExceptionParameters;
+			KeCrash(
+				"Uncaught kernel mode exception %d (%s)\n"
+				"Parameters: %p %p %p %p",
+				Thread->ExceptionStatus,
+				RtlGetStatusString(Thread->ExceptionStatus),
+				Parameters[0],
+				Parameters[1],
+				Parameters[2],
+				Parameters[3]
+			);
+		}
 	}
 
 	PKEXCEPTION_CONTEXT ExceptionContext = CONTAINING_RECORD(
@@ -101,10 +128,53 @@ PKEXCEPTION_CONTEXT KeFinishExceptionContext(bool Failure)
 }
 
 NO_RETURN
+void KeThrowWithParameters(BSTATUS Status, int ParameterCount, ...)
+{
+	PKTHREAD Thread = KeGetCurrentThread();
+	Thread->ExceptionStatus = Status;
+
+	int MaxParameterCount = (int) ARRAY_COUNT(Thread->ExceptionParameters);
+	if (ParameterCount > MaxParameterCount)
+	{
+		DbgPrint(
+			"KeThrowWithParameters received %d parameters, can only store %d, so rest were discarded.",
+			ParameterCount,
+			MaxParameterCount
+		);
+
+		ParameterCount = MaxParameterCount;
+	}
+
+	// Collect parameters from the call.
+	va_list vl;
+	va_start(vl, ParameterCount);
+	for (int i = 0; i < ParameterCount; i++)
+	{
+		Thread->ExceptionParameters[i] = va_arg(vl, uintptr_t);
+	}
+	va_end(vl);
+
+	// Reset the rest of the parameters to zero.
+	for (int i = ParameterCount; i < MaxParameterCount; i++)
+	{
+		Thread->ExceptionParameters[i] = 0;
+	}
+
+	PKEXCEPTION_CONTEXT Context = KeFinishExceptionContext(true);
+	LONGJMP(Context->ResumeFrame);
+}
+
+NO_RETURN
 void KeThrow(BSTATUS Status)
 {
 	PKTHREAD Thread = KeGetCurrentThread();
 	Thread->ExceptionStatus = Status;
+
+	int MaxParameterCount = (int) ARRAY_COUNT(Thread->ExceptionParameters);
+	for (int i = 0; i < MaxParameterCount; i++)
+	{
+		Thread->ExceptionParameters[i] = 0;
+	}
 
 	PKEXCEPTION_CONTEXT Context = KeFinishExceptionContext(true);
 	LONGJMP(Context->ResumeFrame);

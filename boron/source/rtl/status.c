@@ -97,6 +97,8 @@ static const char* const RtlpStatusCodes[] =
 
 	"An attempt to execute an invalid instruction has occurred.",
 	"An attempt to perform an integer division by zero has occurred.",
+	"The program has run into an exception during the handling of an existing exception.",
+	"The program has run into a general protection fault.",
 };
 
 const char* RtlGetStatusString(int code)
