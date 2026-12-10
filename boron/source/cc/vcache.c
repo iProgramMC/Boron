@@ -86,12 +86,16 @@ BSTATUS CcReadFileMdlFcb(
 	uint64_t FileOffset,
 	PMDL Mdl,
 	uintptr_t MdlOffset,
-	size_t ByteCount
+	size_t ByteCount,
+	PIO_STATUS_BLOCK IoStatusBlock
 )
 {
 	// TODO: Any possible race conditions?!
 	BSTATUS Status;
 	size_t Size = ByteCount;
+
+	IoStatusBlock->Status = STATUS_SUCCESS;
+	IoStatusBlock->BytesRead = 0;
 
 	ASSERT(Fcb);
 	ExAcquireFastMutex(&Fcb->CacheInfo.ViewCacheMutex, false);
@@ -121,13 +125,37 @@ BSTATUS CcReadFileMdlFcb(
 		}
 
 		// The view exists, so let's copy.
-		//
-		// TODO: This could fail, use probing APIs instead.
-		MmCopyIntoMdl(Mdl, MdlOffset, (char*)View + ViewOffset, CopyAmount);
+		TRY
+		{
+			MmCopyIntoMdl(Mdl, MdlOffset, (char*)View + ViewOffset, CopyAmount);
+		}
+		CATCH_STATUS (STATUS_ACCESS_VIOLATION)
+		{
+			uintptr_t FaultAddress = KeGetAccessViolationParameters()->FaultAddress;
+			uintptr_t ViewStart = (uintptr_t) View;
+
+			if (FaultAddress - ViewStart >= VIEW_CACHE_SIZE)
+			{
+				DbgPrint(
+					"CcReadFileMdlFcb: Fault happened on an address %p bigger than limit %p!?",
+					FaultAddress,
+					ViewStart + VIEW_CACHE_SIZE
+				);
+				FaultAddress = ViewStart;
+			}
+
+			// Everything between ViewStart and FaultAddress should've been read.
+			size_t ReadCount = FaultAddress - ViewStart;
+			IoStatusBlock->BytesRead += ReadCount;
+			return (IoStatusBlock->Status = KeGetAccessViolationParameters()->FaultReason);
+		}
+		OR_RETHROW;
+
 
 		MdlOffset += CopyAmount;
 		FileOffset += CopyAmount;
 		Size -= CopyAmount;
+		IoStatusBlock->BytesRead += CopyAmount;
 	}
 
 	ExReleaseFastMutex(&Fcb->CacheInfo.ViewCacheMutex);
@@ -139,7 +167,8 @@ BSTATUS CcReadFileMdl(
 	uint64_t FileOffset,
 	PMDL Mdl,
 	uintptr_t MdlOffset,
-	size_t ByteCount
+	size_t ByteCount,
+	PIO_STATUS_BLOCK IoStatusBlock
 )
 {
 	return CcReadFileMdlFcb(
@@ -147,7 +176,8 @@ BSTATUS CcReadFileMdl(
 		FileOffset,
 		Mdl,
 		MdlOffset,
-		ByteCount
+		ByteCount,
+		IoStatusBlock
 	);
 }
 
@@ -156,7 +186,8 @@ BSTATUS CcReadFileCopy(
 	PFILE_OBJECT FileObject,
 	uint64_t FileOffset,
 	void* Buffer,
-	size_t Size
+	size_t Size,
+	PIO_STATUS_BLOCK IoStatusBlock
 )
 {
 	PMDL Mdl;
@@ -166,7 +197,7 @@ BSTATUS CcReadFileCopy(
 	if (FAILED(Status))
 		return Status;
 
-	Status = CcReadFileMdl(FileObject, FileOffset, Mdl, 0, Size);
+	Status = CcReadFileMdl(FileObject, FileOffset, Mdl, 0, Size, IoStatusBlock);
 
 	MmFreeMdl(Mdl);
 
@@ -224,7 +255,8 @@ BSTATUS CcWriteFileMdlFcb(
 	uint64_t FileOffset,
 	PMDL Mdl,
 	uintptr_t MdlOffset,
-	size_t ByteCount
+	size_t ByteCount,
+	PIO_STATUS_BLOCK IoStatusBlock
 )
 {
 	// TODO: Any possible race conditions?!
@@ -233,6 +265,9 @@ BSTATUS CcWriteFileMdlFcb(
 
 	BSTATUS Status;
 	size_t Size = ByteCount;
+
+	IoStatusBlock->Status = STATUS_SUCCESS;
+	IoStatusBlock->BytesWritten = 0;
 
 	ASSERT(Fcb);
 	ExAcquireFastMutex(&Fcb->CacheInfo.ViewCacheMutex, false);
@@ -281,19 +316,48 @@ BSTATUS CcWriteFileMdlFcb(
 		//
 		// TODO: Optimize this so that no I/O is performed when the whole page is going to
 		// be written anyway.
-		//
-		// TODO: This could fail, use probing APIs instead.
-		if (Mdl) {
-			MmCopyFromMdl(Mdl, MdlOffset, (char*)View + ViewOffset, CopyAmount);
-		} else {
-			memset((char*) View + ViewOffset, 0, CopyAmount);
+		TRY
+		{
+			if (Mdl) {
+				MmCopyFromMdl(Mdl, MdlOffset, (char*)View + ViewOffset, CopyAmount);
+			} else {
+				memset((char*) View + ViewOffset, 0, CopyAmount);
+			}
 		}
+		CATCH_STATUS (STATUS_ACCESS_VIOLATION)
+		{
+			uintptr_t FaultAddress = KeGetAccessViolationParameters()->FaultAddress;
+			uintptr_t ViewStart = (uintptr_t) View;
+
+			if (FaultAddress - ViewStart >= VIEW_CACHE_SIZE)
+			{
+				DbgPrint(
+					"CcWriteFileMdlFcb: Fault happened on an address %p bigger than limit %p!?",
+					FaultAddress,
+					ViewStart + VIEW_CACHE_SIZE
+				);
+				FaultAddress = ViewStart;
+			}
+
+			// Everything between ViewStart and FaultAddress should've been written.
+			size_t WrittenCount = FaultAddress - ViewStart;
+
+			if (WrittenCount)
+			{
+				CcMarkFileModified(Fcb, FileOffset, WrittenCount);
+				IoStatusBlock->BytesWritten += WrittenCount;
+			}
+
+			return (IoStatusBlock->Status = KeGetAccessViolationParameters()->FaultReason);
+		}
+		OR_RETHROW;
 
 		CcMarkFileModified(Fcb, FileOffset, CopyAmount);
 
 		MdlOffset += CopyAmount;
 		FileOffset += CopyAmount;
 		Size -= CopyAmount;
+		IoStatusBlock->BytesWritten += CopyAmount;
 	}
 
 	ExReleaseFastMutex(&Fcb->CacheInfo.ViewCacheMutex);
@@ -305,7 +369,8 @@ BSTATUS CcWriteFileMdl(
 	uint64_t FileOffset,
 	PMDL Mdl,
 	uintptr_t MdlOffset,
-	size_t ByteCount
+	size_t ByteCount,
+	PIO_STATUS_BLOCK IoStatusBlock
 )
 {
 	return CcWriteFileMdlFcb(
@@ -313,7 +378,8 @@ BSTATUS CcWriteFileMdl(
 		FileOffset,
 		Mdl,
 		MdlOffset,
-		ByteCount
+		ByteCount,
+		IoStatusBlock
 	);
 }
 
@@ -322,7 +388,8 @@ BSTATUS CcWriteFileCopy(
 	PFILE_OBJECT FileObject,
 	uint64_t FileOffset,
 	const void* Buffer,
-	size_t Size
+	size_t Size,
+	PIO_STATUS_BLOCK IoStatusBlock
 )
 {
 	PMDL Mdl;
@@ -332,7 +399,7 @@ BSTATUS CcWriteFileCopy(
 	if (FAILED(Status))
 		return Status;
 
-	Status = CcWriteFileMdl(FileObject, FileOffset, Mdl, 0, Size);
+	Status = CcWriteFileMdl(FileObject, FileOffset, Mdl, 0, Size, IoStatusBlock);
 
 	MmFreeMdl(Mdl);
 

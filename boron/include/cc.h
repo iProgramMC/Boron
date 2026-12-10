@@ -15,6 +15,7 @@ Author:
 #pragma once
 
 #include <main.h>
+#include <ios.h>
 
 // The internal view cache's size.
 #ifdef IS_64_BIT
@@ -73,7 +74,8 @@ BSTATUS CcReadFileMdl(
 	uint64_t FileOffset,
 	PMDL Mdl,
 	uintptr_t MdlOffset,
-	size_t ByteCount
+	size_t ByteCount,
+	PIO_STATUS_BLOCK IoStatusBlock
 );
 
 // Writes the contents of a buffer to a file through an MDL.
@@ -83,7 +85,8 @@ BSTATUS CcWriteFileMdl(
 	uint64_t FileOffset,
 	PMDL Mdl,
 	uintptr_t MdlOffset,
-	size_t ByteCount
+	size_t ByteCount,
+	PIO_STATUS_BLOCK IoStatusBlock
 );
 
 // Same as CcReadFileMdl, but takes in a bare FCB rather than a FILE_OBJECT.
@@ -92,7 +95,8 @@ BSTATUS CcReadFileMdlFcb(
 	uint64_t FileOffset,
 	PMDL Mdl,
 	uintptr_t MdlOffset,
-	size_t ByteCount
+	size_t ByteCount,
+	PIO_STATUS_BLOCK IoStatusBlock
 );
 
 // Same as CcWriteFileMdl, but takes in a bare FCB rather than a FILE_OBJECT.
@@ -101,7 +105,8 @@ BSTATUS CcWriteFileMdlFcb(
 	uint64_t FileOffset,
 	PMDL Mdl,
 	uintptr_t MdlOffset,
-	size_t ByteCount
+	size_t ByteCount,
+	PIO_STATUS_BLOCK IoStatusBlock
 );
 
 // Reads the contents of a file and copies them to a buffer.
@@ -109,7 +114,8 @@ BSTATUS CcReadFileCopy(
 	PFILE_OBJECT FileObject,
 	uint64_t FileOffset,
 	void* Buffer,
-	size_t Size
+	size_t Size,
+	PIO_STATUS_BLOCK IoStatusBlock
 );
 
 // Reads the contents of a file and copies them to a buffer.
@@ -117,5 +123,6 @@ BSTATUS CcWriteFileCopy(
 	PFILE_OBJECT FileObject,
 	uint64_t FileOffset,
 	const void* Buffer,
-	size_t Size
+	size_t Size,
+	PIO_STATUS_BLOCK IoStatusBlock
 );

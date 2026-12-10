@@ -207,12 +207,9 @@ static BSTATUS IopReadFile2(PIO_STATUS_BLOCK Iosb, PFILE_OBJECT FileObject, PMDL
 	// If we may use caching, use the cache.
 	if (Cached)
 	{
-		Status = CcReadFileMdl(FileObject, Offset, Mdl, 0, Mdl->ByteCount);
-		if (SUCCEEDED(Status))
-			Iosb->BytesRead = ByteCount;
-
+		Status = CcReadFileMdl(FileObject, Offset, Mdl, 0, Mdl->ByteCount, Iosb);
 		KeSetAddressMode(OldMode);
-		return IOSB_STATUS(Iosb, Status);
+		return Status;
 	}
 
 	Flags &= ~IO_RW_LOCKEDEXCLUSIVE;
@@ -386,13 +383,10 @@ static BSTATUS IopWriteFile2(PIO_STATUS_BLOCK Iosb, PFILE_OBJECT FileObject, PMD
 	// If we may use caching, use the cache.
 	if (Cached)
 	{
-		Status = CcWriteFileMdl(FileObject, Offset, Mdl, 0, ByteCount);
-		if (SUCCEEDED(Status))
-			Iosb->BytesWritten = ByteCount;
-
+		Status = CcWriteFileMdl(FileObject, Offset, Mdl, 0, ByteCount, Iosb);
 		IoUnlockFcb(Fcb);
 		KeSetAddressMode(OldMode);
-		return IOSB_STATUS(Iosb, Status);
+		return Status;
 	}
 
 	if (FAILED(Status))
