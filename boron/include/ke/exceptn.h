@@ -104,22 +104,34 @@ ACCESS_VIOLATION_PARAMETERS, *PACCESS_VIOLATION_PARAMETERS;
 
 #define TRY_AR(Count) TRYL(__LINE__, Count)
 
+#define TRY_END()                        \
+		KeFinishExceptionContext(false); \
+	}
+
 //
-// The implementation of the CATCH_CODE statement.  It checks if the exception
+// The implementation of the CATCH_STATUS statement.  It checks if the exception
 // thrown is of a particular type.
 //
 #define CATCH_STATUS(StatusCode)                                    \
-		KeFinishExceptionContext(false);                            \
-	}                                                               \
+	TRY_END()                                                       \
 	else if (KeGetCurrentThread()->ExceptionStatus == (StatusCode))
 
 //
 // The CATCH statement, which represents a catch-all block.
 //
-#define CATCH                            \
-		KeFinishExceptionContext(false); \
-	}                                    \
+#define CATCH \
+	TRY_END() \
 	else
+
+//
+// The CATCH_ACCESS_FAULT_IN_RANGE statement, which represents a catch block that takes in
+// access fault for a range of addresses and ignores the rest.
+//
+#define CATCH_ACCESS_FAULT_IN_RANGE(Start, End)                                     \
+	TRY_END()                                                                       \
+	else if (KeGetCurrentThread()->ExceptionStatus == STATUS_ACCESS_VIOLATION &&    \
+			KeGetAccessViolationParameters()->FaultAddress >= (uintptr_t)(Start) && \
+			KeGetAccessViolationParameters()->FaultAddress < (uintptr_t)(End))
 
 //
 // OR_CATCH_STATUS allows for the chaining of multiple CATCH_CODE statements.
