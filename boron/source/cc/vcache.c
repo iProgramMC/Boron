@@ -129,20 +129,10 @@ BSTATUS CcReadFileMdlFcb(
 		{
 			MmCopyIntoMdl(Mdl, MdlOffset, (char*)View + ViewOffset, CopyAmount);
 		}
-		CATCH_STATUS (STATUS_ACCESS_VIOLATION)
+		CATCH_ACCESS_FAULT_IN_RANGE (View, (char*) View + ViewOffset)
 		{
 			uintptr_t FaultAddress = KeGetAccessViolationParameters()->FaultAddress;
 			uintptr_t ViewStart = (uintptr_t) View;
-
-			if (FaultAddress - ViewStart >= VIEW_CACHE_SIZE)
-			{
-				DbgPrint(
-					"CcReadFileMdlFcb: Fault happened on an address %p bigger than limit %p!?",
-					FaultAddress,
-					ViewStart + VIEW_CACHE_SIZE
-				);
-				FaultAddress = ViewStart;
-			}
 
 			// Everything between ViewStart and FaultAddress should've been read.
 			size_t ReadCount = FaultAddress - ViewStart;
@@ -324,20 +314,10 @@ BSTATUS CcWriteFileMdlFcb(
 				memset((char*) View + ViewOffset, 0, CopyAmount);
 			}
 		}
-		CATCH_STATUS (STATUS_ACCESS_VIOLATION)
+		CATCH_ACCESS_FAULT_IN_RANGE (View, (char*) View + ViewOffset)
 		{
 			uintptr_t FaultAddress = KeGetAccessViolationParameters()->FaultAddress;
 			uintptr_t ViewStart = (uintptr_t) View;
-
-			if (FaultAddress - ViewStart >= VIEW_CACHE_SIZE)
-			{
-				DbgPrint(
-					"CcWriteFileMdlFcb: Fault happened on an address %p bigger than limit %p!?",
-					FaultAddress,
-					ViewStart + VIEW_CACHE_SIZE
-				);
-				FaultAddress = ViewStart;
-			}
 
 			// Everything between ViewStart and FaultAddress should've been written.
 			size_t WrittenCount = FaultAddress - ViewStart;
