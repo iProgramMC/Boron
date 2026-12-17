@@ -14,6 +14,7 @@ APPS := \
 	ls \
 	cat \
 	touch \
+	mkdir \
 	sync \
 	VideoTerminal \
 	TestHarness \
