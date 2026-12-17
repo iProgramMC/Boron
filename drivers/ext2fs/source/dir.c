@@ -79,6 +79,12 @@ BSTATUS Ext2ReadDir(PIO_STATUS_BLOCK Iosb, PFILE_OBJECT FileObject, uint64_t Off
 		return IOSB_STATUS(Iosb, STATUS_END_OF_FILE);
 	}
 
+	if (NameLength == 0)
+	{
+		DbgPrint("ERROR: Name length is zero.");
+		return IOSB_STATUS(Iosb, STATUS_HARDWARE_IO_ERROR);
+	}
+
 	Status = IoReadFile(Iosb, FileObject, &DirectoryEntry->Name, NameLength, ReadFlags, Offset + sizeof(EXT2_DIRENT), true, true);
 	if (FAILED(Status))
 		return IOSB_STATUS(Iosb, Status);
@@ -298,7 +304,8 @@ BSTATUS Ext2CreateLink(
 			&NewFcb,
 			AllocationSize,
 			FileType,
-			Ext2pGetInodesBlockGroup(FileSystem, EXT(InitialFcb)->InodeNumber)
+			Ext2pGetInodesBlockGroup(FileSystem, EXT(InitialFcb)->InodeNumber),
+			DirectoryObject->Fcb
 		);
 
 		if (FAILED(Status))
@@ -562,7 +569,8 @@ TryAgain:
 				&NewFcb,
 				ParseContext->AllocationSize,
 				FileType,
-				Ext2pGetInodesBlockGroup(FileSystem, EXT(InitialFcb)->InodeNumber)
+				Ext2pGetInodesBlockGroup(FileSystem, EXT(InitialFcb)->InodeNumber),
+				InitialFcb
 			);
 
 			if (FAILED(Status))

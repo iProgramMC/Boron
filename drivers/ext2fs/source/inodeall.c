@@ -22,7 +22,8 @@ static uint32_t Ext2pGetFirstInodeInGroup(PEXT2_FILE_SYSTEM FileSystem, uint32_t
 BSTATUS Ext2pAllocateInodeInsideBlockGroup(
 	PEXT2_FILE_SYSTEM FileSystem,
 	uint32_t BlockGroupIndex,
-	uint32_t* OutInodeNumber
+	uint32_t* OutInodeNumber,
+	bool IsDirectory
 )
 {
 	BSTATUS Status;
@@ -151,6 +152,12 @@ BSTATUS Ext2pAllocateInodeInsideBlockGroup(
 
 	Descriptor.FreeInodeCount--;
 
+	if (IsDirectory)
+	{
+		ASSERT(Descriptor.DirectoryCount != 0xFFFF);
+		Descriptor.DirectoryCount++;
+	}
+
 	Status = Ext2WriteBlockGroupDescriptor(
 		FileSystem,
 		BlockGroupIndex,
@@ -173,7 +180,8 @@ BSTATUS Ext2pAllocateInodeInsideBlockGroup(
 BSTATUS Ext2AllocateInode(
 	PEXT2_FILE_SYSTEM FileSystem,
 	uint32_t BlockGroupHint,
-	uint32_t* OutInodeNumber
+	uint32_t* OutInodeNumber,
+	bool IsDirectory
 )
 {
 	uint32_t BlockGroupCount = FileSystem->BlockGroupCount;
@@ -187,7 +195,13 @@ BSTATUS Ext2AllocateInode(
 	int Hits = 0;
 	for (uint32_t BlockGroup = BlockGroupHint; BlockGroup != BlockGroupHint || (Hits++) == 0; )
 	{
-		BSTATUS Status = Ext2pAllocateInodeInsideBlockGroup(FileSystem, BlockGroup, OutInodeNumber);
+		BSTATUS Status = Ext2pAllocateInodeInsideBlockGroup(
+			FileSystem,
+			BlockGroup,
+			OutInodeNumber,
+			IsDirectory
+		);
+
 		if (SUCCEEDED(Status)) {
 			ExReleaseFastMutex(&FileSystem->BlockAllocationMutex);
 			return Status;

@@ -812,16 +812,64 @@ BSTATUS Ext2CreateInode(
 	PFCB* OutFcb,
 	uint64_t AllocationSize,
 	uint32_t FileType,
-	uint32_t BlockGroupHint
+	uint32_t BlockGroupHint,
+	PFCB ParentIfDirectory
 )
 {
 	BSTATUS Status;
 
-	// First, make sure that the allocation size is valid.
-	if (AllocationSize >= 0x100000000 && FileSystem->SuperBlock.Version == 0)
+	bool IsGoodOldRev = FileSystem->SuperBlock.Version == 0;
+	void* BlockSizeBuffer = NULL;
+	PMDL BlockSizeBufferMdl = NULL;
+	if (FileType == FILE_TYPE_DIRECTORY)
 	{
-		DbgPrint("Ext2Resize: Cannot create a file > 4 GiB on version 0 ext2 partitions.");
-		return STATUS_INSUFFICIENT_SPACE;
+		BlockSizeBuffer = MmAllocatePool(POOL_PAGED, FileSystem->BlockSize);
+		if (!BlockSizeBuffer)
+		{
+			DbgPrint("Ext2CreateInode: Cannot allocate memory for a temporary block-size buffer.");
+			return STATUS_INSUFFICIENT_MEMORY;
+		}
+
+		Status = MmCreateMdl(
+			&BlockSizeBufferMdl,
+			(uintptr_t) BlockSizeBuffer,
+			FileSystem->BlockSize,
+			MODE_KERNEL,  // AccessMode
+			true          // IsWrite
+		);
+
+		if (FAILED(Status))
+		{
+			MmFreePool(BlockSizeBuffer);
+			return Status;
+		}
+
+		// Make sure the allocation size if at least one block, and aligned to a block boundary.
+		if (AllocationSize < FileSystem->BlockSize)
+		{
+			AllocationSize = FileSystem->BlockSize;
+		}
+
+		if ((AllocationSize & (FileSystem->BlockSize - 1)) != 0)
+		{
+			AllocationSize = (AllocationSize + FileSystem->BlockSize - 1)
+				& ~(FileSystem->BlockSize - 1);
+		}
+	}
+
+	// First, make sure that the allocation size is valid.
+	if (AllocationSize >= 0x100000000 && IsGoodOldRev)
+	{
+		DbgPrint("Ext2CreateInode: Cannot create a file > 4 GiB on version 0 ext2 partitions.");
+		Status = STATUS_INSUFFICIENT_SPACE;
+
+	ReturnCleanup:
+		if (BlockSizeBuffer)
+			MmFreePool(BlockSizeBuffer);
+		if (BlockSizeBufferMdl)
+			MmFreeMdl(BlockSizeBufferMdl);
+
+		return Status;
 	}
 
 	// Try to allocate an inode.
@@ -829,13 +877,14 @@ BSTATUS Ext2CreateInode(
 	Status = Ext2AllocateInode(
 		FileSystem,
 		BlockGroupHint,
-		&InodeNumber
+		&InodeNumber,
+		FileType == FILE_TYPE_DIRECTORY
 	);
 
 	if (FAILED(Status))
 	{
 		DbgPrint("Ext2: Could not allocate inode: %s", RtlGetStatusString(Status));
-		return Status;
+		goto ReturnCleanup;
 	}
 
 #ifdef DEBUG
@@ -862,7 +911,7 @@ BSTATUS Ext2CreateInode(
 		// TODO: we should probably free it here.
 
 		DbgPrint("Ext2: Could not allocate FCB for inode: %s", RtlGetStatusString(Status));
-		return Status;
+		goto ReturnCleanup;
 	}
 
 	// OK, now actually fill in the details.
@@ -904,6 +953,52 @@ BSTATUS Ext2CreateInode(
 	Fcb->FileLength = AllocationSize;
 	Fcb->FileType = FileType;
 
+	if (SUCCEEDED(Status) && FileType == FILE_TYPE_DIRECTORY)
+	{
+		// They asked to create a directory.  We need to fill in this directory with some
+		// initial data, and then write it back to the original file.
+		PEXT2_DIRENT DirEntry = BlockSizeBuffer;
+
+		DirEntry->InodeNumber = InodeNumber;
+		DirEntry->RecordLength = sizeof(EXT2_DIRENT) + 4;
+		DirEntry->NameLength = 1;
+		DirEntry->TypeIndicator = IsGoodOldRev ? 0 : EXT2_FT_DIR;
+
+		memcpy((char*) DirEntry + sizeof(*DirEntry), ".\0\0\0", 4);
+
+		DirEntry = (PEXT2_DIRENT) ((char*) DirEntry + DirEntry->RecordLength);
+
+		DirEntry->InodeNumber = EXT(ParentIfDirectory)->InodeNumber;
+		DirEntry->RecordLength = FileSystem->BlockSize - (sizeof(EXT2_DIRENT) + 4);
+		DirEntry->NameLength = 2;
+		DirEntry->TypeIndicator = IsGoodOldRev ? 0 : EXT2_FT_DIR;
+
+		memcpy((char*) DirEntry + sizeof(*DirEntry), "..\0\0", 4);
+
+		// Then try writing it to the file.
+		IO_STATUS_BLOCK IoStatusBlock;
+		Status = CcWriteFileMdlFcb(
+			Fcb,
+			0,   // FileOffset
+			BlockSizeBufferMdl,
+			0,   // MdlOffset
+			FileSystem->BlockSize,
+			&IoStatusBlock
+		);
+
+		if (FAILED(Status))
+		{
+			// TODO: Free the associated inode #.
+			Ext2DereferenceInode(Fcb);
+
+			goto ReturnCleanup;
+		}
+
+		// Add a reference to this inode as well as to the parent inode.
+		Ext2AddLinkToInode(Fcb);
+		Ext2AddLinkToInode(ParentIfDirectory);
+	}
+
 	*OutFcb = Fcb;
-	return Status;
+	goto ReturnCleanup;
 }

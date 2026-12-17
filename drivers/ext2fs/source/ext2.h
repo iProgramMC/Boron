@@ -221,5 +221,6 @@ BSTATUS Ext2CreateInode(
 	PFCB* OutFcb,
 	uint64_t AllocationSize,
 	uint32_t FileType,
-	uint32_t BlockGroupHint
+	uint32_t BlockGroupHint,
+	PFCB ParentIfDirectory
 );

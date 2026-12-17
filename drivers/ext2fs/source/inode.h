@@ -53,7 +53,8 @@ uint16_t Ext2FileTypeToInodeMode(uint32_t FileType);
 BSTATUS Ext2AllocateInode(
 	PEXT2_FILE_SYSTEM FileSystem,
 	uint32_t BlockGroupHint,
-	uint32_t* OutInodeNumber
+	uint32_t* OutInodeNumber,
+	bool IsDirectory
 );
 
 void Ext2UpdateBlockCountAfterAllocation(PFCB Fcb, uint32_t BlockCountToAdd);
