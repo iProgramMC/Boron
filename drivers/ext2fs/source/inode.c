@@ -131,25 +131,56 @@ void Ext2FreeInode(PFCB Fcb)
 	DbgPrint("Ext2FreeInode: %p", Fcb);
 
 	PREP_EXT;
+	if (!Ext->OwnerFS)
+	{
+		DbgPrint("Ext2FreeInode: No file system setup!? Something's going on");
+		ExDeinitializeRwLock(&Ext->BlockRwlock);
+		IoFreeFcb(Fcb);
+		return;
+	}
+
+	PEXT2_FILE_SYSTEM FileSystem = Ext->OwnerFS;
+
+	bool DerefFileSystem = false;
+	bool RemoveFromInodeCache = true;
 
 	// TODO: Don't trash inodes right away, keep them around as a cache,
 	// which can be trimmed if the system runs out of memory.
 
-	if (Ext->OwnerFS)
+	// Note: Keep the inode tree locked so that we can do an atomic "check if link count is zero"
+	// check.
+	AcquireInodeTreeMutex(FileSystem);
+
+	// NOTE: As of now, nobody can grab a reference to this inode again, since we own the inode
+	// tree lock.  Including for the purposes of raising the lock count.  (I hope)
+	if (Ext->Inode.LinkCount == 0)
 	{
-		PEXT2_FILE_SYSTEM FileSystem = Ext->OwnerFS;
+		// Link count is zero.  This means we need to send the inode to the reclamation thread.
+		DbgPrint("Ext2FreeInode: Inode %u reached a link count of zero!", Ext->InodeNumber);
+
+		// TODO
+
+		RemoveFromInodeCache = true;
+	}
+
+	if (FileSystem && RemoveFromInodeCache)
+	{
 		Ext->OwnerFS = NULL;
 
 		// Remove it from the inode tree if it was added.
 		if (Ext->AddedToInodeTree)
 		{
 			Ext->AddedToInodeTree = false;
-			AcquireInodeTreeMutex(FileSystem);
 			RemoveItemRbTree(&FileSystem->InodeTree, &Ext->InodeTreeEntry);
-			ReleaseInodeTreeMutex(FileSystem);
 		}
 
 		// Dereference the file system object too.
+		DerefFileSystem = true;
+	}
+
+	ReleaseInodeTreeMutex(FileSystem);
+
+	if (DerefFileSystem) {
 		ObDereferenceObject(FileSystem);
 	}
 
