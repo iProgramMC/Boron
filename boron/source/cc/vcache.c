@@ -194,6 +194,28 @@ BSTATUS CcReadFileCopy(
 	return Status;
 }
 
+BSTATUS CcReadFileCopyFcb(
+	PFCB Fcb,
+	uint64_t FileOffset,
+	void* Buffer,
+	size_t Size,
+	PIO_STATUS_BLOCK IoStatusBlock
+)
+{
+	PMDL Mdl;
+	BSTATUS Status;
+
+	Status = MmCreateMdl(&Mdl, (uintptr_t) Buffer, Size, KeGetPreviousMode(), true);
+	if (FAILED(Status))
+		return Status;
+
+	Status = CcReadFileMdlFcb(Fcb, FileOffset, Mdl, 0, Size, IoStatusBlock);
+
+	MmFreeMdl(Mdl);
+
+	return Status;
+}
+
 void CcMarkFileModified(PFCB Fcb, uint64_t FileOffset, size_t SizeBytes)
 {
 	if (SizeBytes == 0) {
@@ -380,6 +402,28 @@ BSTATUS CcWriteFileCopy(
 		return Status;
 
 	Status = CcWriteFileMdl(FileObject, FileOffset, Mdl, 0, Size, IoStatusBlock);
+
+	MmFreeMdl(Mdl);
+
+	return Status;
+}
+
+BSTATUS CcWriteFileCopyFcb(
+	PFCB Fcb,
+	uint64_t FileOffset,
+	const void* Buffer,
+	size_t Size,
+	PIO_STATUS_BLOCK IoStatusBlock
+)
+{
+	PMDL Mdl;
+	BSTATUS Status;
+
+	Status = MmCreateMdl(&Mdl, (uintptr_t) Buffer, Size, KeGetPreviousMode(), false);
+	if (FAILED(Status))
+		return Status;
+
+	Status = CcWriteFileMdlFcb(Fcb, FileOffset, Mdl, 0, Size, IoStatusBlock);
 
 	MmFreeMdl(Mdl);
 

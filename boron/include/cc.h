@@ -126,3 +126,19 @@ BSTATUS CcWriteFileCopy(
 	size_t Size,
 	PIO_STATUS_BLOCK IoStatusBlock
 );
+
+BSTATUS CcReadFileCopyFcb(
+	PFCB Fcb,
+	uint64_t FileOffset,
+	void* Buffer,
+	size_t Size,
+	PIO_STATUS_BLOCK IoStatusBlock
+);
+
+BSTATUS CcWriteFileCopyFcb(
+	PFCB Fcb,
+	uint64_t FileOffset,
+	const void* Buffer,
+	size_t Size,
+	PIO_STATUS_BLOCK IoStatusBlock
+);
