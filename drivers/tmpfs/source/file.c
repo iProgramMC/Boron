@@ -816,20 +816,34 @@ BSTATUS TmpTouchFcb(UNUSED PFCB Fcb, UNUSED bool IsWrite)
 
 IO_DISPATCH_TABLE TmpDispatchTable =
 {
-	.Seekable = TmpFileSeekable,
+	// Flags
+	// FileSystemListEntry
+	// Mount
+	// CreateObject
+	.DeleteObject = TmpOnDeleteObjectFcb,
 	.Reference = TmpReferenceFcb,
 	.Dereference = TmpDereferenceFcb,
-	.DeleteObject = TmpOnDeleteObjectFcb,
-	.BackingMemory = TmpBackingMemory,
-	.Touch = TmpTouchFcb,
+	.Seekable = TmpFileSeekable,
+	// Open
+	// Close
 	.Read = TmpRead,
 	.Write = TmpWrite,
+	// OpenDir
+	// CloseDir
+	.ReadDir = TmpReadDir,
+	.ParseDir = TmpParseDir,
 	.Resize = TmpResize,
 	.MakeHardLink = TmpMakeHardLink,
 	.Unlink = TmpUnlink,
 	.RemoveDir = TmpRemoveDir,
-	.ReadDir = TmpReadDir,
-	.ParseDir = TmpParseDir,
+	// TODO: MoveEntry
+	// TODO: IoControl
+	// TODO: ChangeMode
+	// TODO: ChangeTime
+	.Touch = TmpTouchFcb,
+	.BackingMemory = TmpBackingMemory,
+	// TODO: GetAlignmentInfo
+	// TODO: FlushMetadata
 };
 
 // ** Done with FCB dispatch functions **
