@@ -110,6 +110,11 @@ typedef struct _IO_PARSE_CONTEXT IO_PARSE_CONTEXT, *PIO_PARSE_CONTEXT;
 //
 // - IO_FLUSH_META_METHOD flushes the metadata associated with a file: on ext2 that is its inode.
 //
+// - 18/12/2026: RemoveDir and MoveEntry have been removed.  RemoveDir may be implemented by calling
+//   Unlink(AllowRemoveDirectory = true), and MoveEntry may be called with a MakeHardLink/Unlink
+//   combination.  Though, we will need to make sure we won't run into errors in Unlink first.
+//   RemoveDir of self involves looking for "..", and calling Unlink(Parent, ChildInodeNumber).
+//
 typedef BSTATUS(*IO_MOUNT_METHOD)       (PDEVICE_OBJECT BackingDevice, PFILE_OBJECT BackingFile, POBJECT_DIRECTORY MountDir);
 //typedef BSTATUS(*IO_CREATE_METHOD)    (PFCB Fcb, void* Context);
 //typedef void   (*IO_DELETE_METHOD)    (PFCB Fcb);
@@ -128,9 +133,7 @@ typedef BSTATUS(*IO_READ_DIR_METHOD)    (PIO_STATUS_BLOCK Iosb, PFILE_OBJECT Fil
 typedef BSTATUS(*IO_PARSE_DIR_METHOD)   (PIO_STATUS_BLOCK Iosb, PFILE_OBJECT FileObject, const char* ParsePath, int ParseLoopCount, PIO_PARSE_CONTEXT ParseContext);
 typedef BSTATUS(*IO_RESIZE_METHOD)      (PFCB Fcb, uint64_t NewLength);
 typedef BSTATUS(*IO_MAKE_LINK_METHOD)   (PFCB Fcb, PIO_DIRECTORY_ENTRY NewName, PFCB DestinationFile);
-typedef BSTATUS(*IO_UNLINK_METHOD)      (PFCB ContainingFcb, bool IsEntryFromReadDir, PIO_DIRECTORY_ENTRY DirectoryEntry);
-typedef BSTATUS(*IO_REMOVE_DIR_METHOD)  (PFCB Fcb);
-typedef BSTATUS(*IO_MOVE_ENTRY_METHOD)  (PFCB SourceDirFcb, PFCB DestDirFcb, bool IsOldEntryFromReadDir, PIO_DIRECTORY_ENTRY OldEntry, PIO_DIRECTORY_ENTRY NewEntry);
+typedef BSTATUS(*IO_UNLINK_METHOD)      (PFILE_OBJECT DirectoryObject, const char* Name, uint64_t InodeNumber, bool AllowRemoveDirectory);
 typedef BSTATUS(*IO_IO_CONTROL_METHOD)  (PFCB Fcb, int IoControlCode, const void* InBuffer, size_t InBufferSize, void* OutBuffer, size_t OutBufferSize);
 typedef BSTATUS(*IO_CHANGE_MODE_METHOD) (PFCB Fcb, uintptr_t NewMode);
 typedef BSTATUS(*IO_CHANGE_TIME_METHOD) (PFCB Fcb, uintptr_t CreateTime, uintptr_t ModifyTime, uintptr_t AccessTime);
@@ -197,8 +200,6 @@ typedef struct _IO_DISPATCH_TABLE
 	IO_RESIZE_METHOD       Resize;
 	IO_MAKE_LINK_METHOD    MakeHardLink;
 	IO_UNLINK_METHOD       Unlink;
-	IO_REMOVE_DIR_METHOD   RemoveDir;
-	IO_MOVE_ENTRY_METHOD   MoveEntry;
 	IO_IO_CONTROL_METHOD   IoControl;
 	IO_CHANGE_MODE_METHOD  ChangeMode;
 	IO_CHANGE_TIME_METHOD  ChangeTime;

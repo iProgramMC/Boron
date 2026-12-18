@@ -625,9 +625,22 @@ BSTATUS TmpParseDir(
 	return IOSB_STATUS(Iosb, Status);
 }
 
-BSTATUS TmpUnlink(PFCB ContainingFcb, bool IsEntryFromReadDir, PIO_DIRECTORY_ENTRY DirectoryEntry)
+BSTATUS TmpRemoveDir(PFCB Fcb);
+
+BSTATUS TmpUnlink(
+	PFILE_OBJECT DirectoryObject,
+	const char* Name,
+	uint64_t InodeNumber,
+	bool AllowRemoveDirectory
+)
 {
+	PFCB ContainingFcb = DirectoryObject->Fcb;
 	PTMPFS_EXT Ext = EXT(ContainingFcb);
+
+	if (!Name && !InodeNumber) {
+		ASSERT(!"Invalid parameters for TmpUnlink.");
+		return STATUS_INVALID_PARAMETER;
+	}
 
 	// NOTE: An FCB cannot transmute itself (i.e. become a directory from a non-directory).
 	if (ContainingFcb->FileType != FILE_TYPE_DIRECTORY)
@@ -637,8 +650,6 @@ BSTATUS TmpUnlink(PFCB ContainingFcb, bool IsEntryFromReadDir, PIO_DIRECTORY_ENT
 	if (FAILED(Status))
 		return Status;
 
-	(void) IsEntryFromReadDir;
-
 	PTMPFS_DIR_ENTRY Target = NULL;
 
 	for (PLIST_ENTRY ListEntry = Ext->ChildrenListHead.Flink;
@@ -647,7 +658,8 @@ BSTATUS TmpUnlink(PFCB ContainingFcb, bool IsEntryFromReadDir, PIO_DIRECTORY_ENT
 	{
 		PTMPFS_DIR_ENTRY DirEntry = CONTAINING_RECORD(ListEntry, TMPFS_DIR_ENTRY, ListEntry);
 
-		if (strcmp(DirEntry->Name, DirectoryEntry->Name) == 0)
+		if ((Name && strcmp(DirEntry->Name, Name) == 0) ||
+			(InodeNumber != 0 && EXT(DirEntry->Fcb)->InodeNumber == InodeNumber))
 		{
 			Target = DirEntry;
 			break;
@@ -662,8 +674,14 @@ BSTATUS TmpUnlink(PFCB ContainingFcb, bool IsEntryFromReadDir, PIO_DIRECTORY_ENT
 
 	if (Target->Fcb->FileType == FILE_TYPE_DIRECTORY)
 	{
-		// The target is a directory, we may not remove it using this call and must
-		// use RemoveDir instead.
+		// The target is a directory, we may not be able to remove it using this call.
+		if (AllowRemoveDirectory)
+		{
+			// TODO: refactor this to be more efficient.  We already have the link.
+			KeReleaseMutex(&Ext->Lock);
+			return TmpRemoveDir(Target->Fcb);
+		}
+
 		KeReleaseMutex(&Ext->Lock);
 		return STATUS_IS_A_DIRECTORY;
 	}
@@ -835,8 +853,6 @@ IO_DISPATCH_TABLE TmpDispatchTable =
 	.Resize = TmpResize,
 	.MakeHardLink = TmpMakeHardLink,
 	.Unlink = TmpUnlink,
-	.RemoveDir = TmpRemoveDir,
-	// TODO: MoveEntry
 	// TODO: IoControl
 	// TODO: ChangeMode
 	// TODO: ChangeTime
