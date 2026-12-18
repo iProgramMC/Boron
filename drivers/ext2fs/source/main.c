@@ -34,9 +34,7 @@ IO_DISPATCH_TABLE Ext2DispatchTable =
 	.ParseDir = Ext2ParseDir,
 	.Resize = Ext2ResizeFile,
 	// TODO: MakeHardLink
-	// TODO: Unlink
-	// TODO: RemoveDir
-	// TODO: MoveEntry
+	.Unlink = Ext2Unlink,
 	// TODO: IoControl
 	// TODO: ChangeMode
 	// TODO: ChangeTime

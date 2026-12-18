@@ -224,3 +224,10 @@ BSTATUS Ext2CreateInode(
 	uint32_t BlockGroupHint,
 	PFCB ParentIfDirectory
 );
+
+BSTATUS Ext2Unlink(
+	PFILE_OBJECT DirectoryObject,
+	const char* SearchName,
+	uint64_t SearchInodeNumber,
+	bool AllowRemoveDirectory
+);

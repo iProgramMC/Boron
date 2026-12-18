@@ -686,3 +686,193 @@ TryAgain:
 
 	return IOSB_STATUS(Iosb, STATUS_SUCCESS);
 }
+
+BSTATUS Ext2Unlink(
+	PFILE_OBJECT DirectoryObject,
+	const char* SearchName,
+	uint64_t SearchInodeNumber,
+	bool AllowRemoveDirectory
+)
+{
+	BSTATUS Status = STATUS_NAME_NOT_FOUND;
+	IO_DIRECTORY_ENTRY DirectoryEntry, PreviousDirectoryEntry;
+	IO_STATUS_BLOCK IoStatusBlock;
+	bool HavePreviousDirectoryEntry = false;
+
+	if (!SearchName && !SearchInodeNumber) {
+		ASSERT(!"Invalid arguments for Ext2Unlink");
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	// We have to read the directory to scan it first.
+	//
+	// Note: The generation shouldn't change, because we have the dir's lock in exclusive mode.
+	uint64_t Generation = 0;
+	uint64_t Offset = 0;
+	uint64_t LastOffset = 0;
+
+	while (true)
+	{
+		IO_STATUS_BLOCK IoStatusBlock;
+		Status = Ext2ReadDir(
+			&IoStatusBlock,
+			DirectoryObject,
+			Offset,
+			Generation,
+			&DirectoryEntry
+		);
+
+		if (Status == STATUS_END_OF_FILE)
+		{
+			// End of file, yet we didn't find the name we're looking to remove. Sorry.
+			Status = STATUS_NAME_NOT_FOUND;
+			break;
+		}
+
+		if (FAILED(Status)) {
+			break;
+		}
+
+		if (SearchInodeNumber != 0 && DirectoryEntry.InodeNumber == SearchInodeNumber)
+		{
+			// Found the entry.
+			//
+			// NOTE: Find by inode # is only used with directories, so grabbing the entry is
+			// sufficient.  I don't think there is a way to make hard links to directories
+			// on any file system I plan to support.
+			Status = STATUS_SUCCESS;
+			break;
+		}
+
+		if (SearchName && strcmp(DirectoryEntry.Name, SearchName) == 0)
+		{
+			Status = STATUS_SUCCESS;
+			break;
+		}
+
+		ASSERT(
+			(Generation == 0 || Generation == IoStatusBlock.ReadDir.Version) &&
+			"The directory changed under our nose.  Do you have the containing FCB's lock acquired "
+			"exclusively?"
+		);
+
+		if (Generation != 0 && Generation != IoStatusBlock.ReadDir.Version)
+		{
+			// Re-start the lookup.  Note that we should NEVER reach this point, but we should at
+			// least give the code a "safe hatch" to come out of.
+			Generation = 0;
+			Offset = 0;
+			continue;
+		}
+
+		LastOffset = Offset;
+		Generation = IoStatusBlock.ReadDir.Version;
+		Offset = IoStatusBlock.ReadDir.NextOffset;
+
+		memcpy(&PreviousDirectoryEntry, &DirectoryEntry, sizeof(DirectoryEntry));
+		HavePreviousDirectoryEntry = true;
+	}
+
+	if (FAILED(Status))
+	{
+		DbgPrint(
+			"Ext2Unlink: Name '%s'/inode %llu FAILED: %s",
+			SearchName,
+			SearchInodeNumber,
+			RtlGetStatusString(Status)
+		);
+		return Status;
+	}
+
+	// Found the entry.
+	//
+	// However, we can't delete it if it's the first entry.  We DON'T need to do that anyway
+	// since the first entry is most likely ".", a self-reference.
+	if (!HavePreviousDirectoryEntry)
+	{
+		return STATUS_UNIMPLEMENTED;
+	}
+
+	EXT2_DIRENT Ext2DirEnt, PrevExt2DirEnt;
+	// Read the two directory entries.  Ext2DirEnt corresponds to the DirectoryEntry, and
+	// PrevExt2DirEnt corresponds to the PreviousDirectoryEntry.
+
+	Status = CcReadFileCopy(
+		DirectoryObject,
+		Offset,
+		&Ext2DirEnt,
+		sizeof(Ext2DirEnt),
+		&IoStatusBlock
+	);
+
+	if (FAILED(Status)) {
+		DbgPrint("Ext2Unlink: Failed to read directory entry to remove.");
+		return Status;
+	}
+
+	Status = CcReadFileCopy(
+		DirectoryObject,
+		LastOffset,
+		&PrevExt2DirEnt,
+		sizeof(PrevExt2DirEnt),
+		&IoStatusBlock
+	);
+
+	if (FAILED(Status)) {
+		DbgPrint("Ext2Unlink: Failed to read directory entry to modify.");
+		return Status;
+	}
+
+	// The directory entries have been read.  Now, we need to fetch the inode to remove.
+	ASSERT(
+		DirectoryEntry.InodeNumber < 0x100000000ULL
+		&& (uint32_t) DirectoryEntry.InodeNumber == Ext2DirEnt.InodeNumber
+		&& "The requested inode number is different from that of the directory entry... somehow."
+	);
+
+	PFCB InodeToRemove;
+	Status = Ext2OpenInode(EXT(DirectoryObject->Fcb)->OwnerFS, Ext2DirEnt.InodeNumber, &InodeToRemove);
+	if (FAILED(Status)) {
+		DbgPrint("Ext2Unlink: Could not load inode %u to remove.");
+		return Status;
+	}
+
+	// Check if we can remove this.
+	bool NeedIntrospection = false;
+	if (InodeToRemove->FileType == FILE_TYPE_DIRECTORY)
+	{
+		// TODO: uncomment this
+		// if (!AllowRemoveDirectory)
+		{
+			Ext2DereferenceInode(InodeToRemove);
+			return STATUS_IS_A_DIRECTORY;
+		}
+
+		NeedIntrospection = true;
+	}
+
+	// Expand the previous directory entry to cover this one's space, too.
+	PrevExt2DirEnt.RecordLength += Ext2DirEnt.RecordLength;
+
+	Status = CcWriteFileCopy(
+		DirectoryObject,
+		LastOffset,
+		&PrevExt2DirEnt,
+		sizeof(PrevExt2DirEnt),
+		&IoStatusBlock
+	);
+
+	if (FAILED(Status)) {
+		DbgPrint("Ext2Unlink: Failed to read directory entry to modify.");
+		Ext2DereferenceInode(InodeToRemove);
+		return Status;
+	}
+
+	// The directory has been mutated.  Now, remove a link from the inode, and return.
+	Ext2RemoveLinkForInode(InodeToRemove, false);
+
+	// TODO: perform the aforementioned introspection.
+
+	Ext2DereferenceInode(InodeToRemove);
+	return STATUS_SUCCESS;
+}

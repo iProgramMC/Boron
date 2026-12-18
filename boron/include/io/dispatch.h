@@ -115,6 +115,8 @@ typedef struct _IO_PARSE_CONTEXT IO_PARSE_CONTEXT, *PIO_PARSE_CONTEXT;
 //   combination.  Though, we will need to make sure we won't run into errors in Unlink first.
 //   RemoveDir of self involves looking for "..", and calling Unlink(Parent, ChildInodeNumber).
 //
+// - Unlink must be called with the directory locked as exclusive.
+//
 typedef BSTATUS(*IO_MOUNT_METHOD)       (PDEVICE_OBJECT BackingDevice, PFILE_OBJECT BackingFile, POBJECT_DIRECTORY MountDir);
 //typedef BSTATUS(*IO_CREATE_METHOD)    (PFCB Fcb, void* Context);
 //typedef void   (*IO_DELETE_METHOD)    (PFCB Fcb);
