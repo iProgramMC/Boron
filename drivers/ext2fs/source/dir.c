@@ -150,6 +150,12 @@ BSTATUS Ext2CreateLink(
 	PFCB InitialFcb = DirectoryObject->Fcb;
 	PEXT2_FILE_SYSTEM FileSystem = EXT(InitialFcb)->OwnerFS;
 
+	if (EXT(InitialFcb)->Inode.LinkCount == 0)
+	{
+		DbgPrint("Ext2CreateLink: Tried to add a dir entry to an unreferenced directory.");
+		return STATUS_INSUFFICIENT_SPACE;
+	}
+
 	uint64_t Offset = 0;
 	bool AlreadyResizedTheFile = false;
 	EXT2_DIRENT DirEnt, NewDirEnt;
@@ -698,6 +704,7 @@ BSTATUS Ext2Unlink(
 	IO_DIRECTORY_ENTRY DirectoryEntry, PreviousDirectoryEntry;
 	IO_STATUS_BLOCK IoStatusBlock;
 	bool HavePreviousDirectoryEntry = false;
+	bool IsGoodOldRev = EXT(DirectoryObject->Fcb)->OwnerFS->SuperBlock.Version == 0;
 
 	if (!SearchName && !SearchInodeNumber) {
 		ASSERT(!"Invalid arguments for Ext2Unlink");
@@ -837,22 +844,99 @@ BSTATUS Ext2Unlink(
 		return Status;
 	}
 
+	// Expand the previous directory entry to cover this one's space, too.
+	// NOTE: After this line, we WON'T be using Ext2DirEnt any more.
+	PrevExt2DirEnt.RecordLength += Ext2DirEnt.RecordLength;
+
 	// Check if we can remove this.
-	bool NeedIntrospection = false;
+	bool NeedUnlockFcb = false;
+	bool NeedRemoveExtraReferences = false;
 	if (InodeToRemove->FileType == FILE_TYPE_DIRECTORY)
 	{
-		// TODO: uncomment this
-		// if (!AllowRemoveDirectory)
+		if (!AllowRemoveDirectory)
 		{
 			Ext2DereferenceInode(InodeToRemove);
 			return STATUS_IS_A_DIRECTORY;
 		}
 
-		NeedIntrospection = true;
-	}
+		NeedRemoveExtraReferences = true;
+		NeedUnlockFcb = true;
+		IoLockFcbExclusive(InodeToRemove);
 
-	// Expand the previous directory entry to cover this one's space, too.
-	PrevExt2DirEnt.RecordLength += Ext2DirEnt.RecordLength;
+		// We still need to ensure that that directory isn't empty.
+		bool IsDirectoryEmpty = true;
+		uint64_t Offset = 0;
+		while (true)
+		{
+			char Buffer[4];
+
+			// NOTE: Reusing Ext2DirEnt's slot because it's otherwise unused.
+			Status = CcReadFileCopyFcb(
+				InodeToRemove,
+				Offset,
+				&Ext2DirEnt,
+				sizeof (Ext2DirEnt),
+				&IoStatusBlock
+			);
+
+			if (Status == STATUS_END_OF_FILE) {
+				break;
+			}
+
+			if (FAILED(Status))
+			{
+			FailedToReadDirectoryContents:
+				DbgPrint(
+					"Ext2Unlink: Could not read from directory we're trying to remove: %s",
+					RtlGetStatusString(Status)
+				);
+				IoUnlockFcb(InodeToRemove);
+				Ext2DereferenceInode(InodeToRemove);
+				return Status;
+			}
+
+			if (Ext2DirEnt.NameLength == 0 || Ext2DirEnt.NameLength > 2 ||
+				(IsGoodOldRev && Ext2DirEnt.NameLength16 > 2))
+			{
+				// The name is already too long, so we don't need to read it.
+				IsDirectoryEmpty = false;
+				break;
+			}
+
+			Status = CcReadFileCopyFcb(
+				InodeToRemove,
+				Offset + sizeof(Ext2DirEnt),
+				Buffer,
+				Ext2DirEnt.NameLength,
+				&IoStatusBlock
+			);
+
+			if (FAILED(Status)) {
+				goto FailedToReadDirectoryContents;
+			}
+
+			Buffer[Ext2DirEnt.NameLength] = 0;
+
+			if (strcmp(Buffer, ".") == 0 || strcmp(Buffer, "..") == 0) {
+				// We expect this entry to be there.
+				continue;
+			}
+
+			IsDirectoryEmpty = false;
+			break;
+		}
+
+		// After all that, we can determine if the directory is empty or not.
+		//
+		// If the directory is empty, we can proceed to removal.
+		if (!IsDirectoryEmpty)
+		{
+			// The directory is not empty, so we can't remove it.
+			IoUnlockFcb(InodeToRemove);
+			Ext2DereferenceInode(InodeToRemove);
+			return STATUS_DIRECTORY_NOT_EMPTY;
+		}
+	}
 
 	Status = CcWriteFileCopy(
 		DirectoryObject,
@@ -871,7 +955,17 @@ BSTATUS Ext2Unlink(
 	// The directory has been mutated.  Now, remove a link from the inode, and return.
 	Ext2RemoveLinkForInode(InodeToRemove, false);
 
-	// TODO: perform the aforementioned introspection.
+	// If this is a directory, we need to remove two more references: one to the parent directory,
+	// and one to the removed inode itself.
+	if (NeedRemoveExtraReferences)
+	{
+		Ext2RemoveLinkForInode(DirectoryObject->Fcb, false);
+		Ext2RemoveLinkForInode(InodeToRemove, false);
+	}
+
+	if (NeedUnlockFcb) {
+		IoUnlockFcb(InodeToRemove);
+	}
 
 	Ext2DereferenceInode(InodeToRemove);
 	return STATUS_SUCCESS;
