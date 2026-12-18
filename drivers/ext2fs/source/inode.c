@@ -195,7 +195,7 @@ void Ext2AddLinkToInode(PFCB Fcb)
 	ExReleaseFastMutex(&Ext->InodeDataMutex);
 }
 
-void Ext2RemoveLinkForInode(PFCB Fcb, bool KeepAlive)
+void Ext2RemoveLinkForInode(PFCB Fcb)
 {
 	PREP_EXT;
 
@@ -207,16 +207,11 @@ void Ext2RemoveLinkForInode(PFCB Fcb, bool KeepAlive)
 		return;
 	}
 
+	ASSERT(Ext->Inode.LinkCount != 0);
 	Ext->InodeDataIsDirty = true;
 	Ext->Inode.LinkCount--;
 
 	ExReleaseFastMutex(&Ext->InodeDataMutex);
-
-	if (Ext->Inode.LinkCount == 0 && !KeepAlive)
-	{
-		DbgPrint("TODO: Inode %u got link count equal to zero, supposed to delete it.", Ext->InodeNumber);
-		// TODO
-	}
 }
 
 BSTATUS Ext2ReadInode(PEXT2_FILE_SYSTEM FileSystem, PFCB Fcb)

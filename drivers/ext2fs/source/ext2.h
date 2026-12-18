@@ -214,7 +214,7 @@ uint32_t Ext2GetFirstBlockInGroup(PEXT2_FILE_SYSTEM FileSystem, uint32_t BlockGr
 
 void Ext2AddLinkToInode(PFCB Fcb);
 
-void Ext2RemoveLinkForInode(PFCB Fcb, bool KeepAlive);
+void Ext2RemoveLinkForInode(PFCB Fcb);
 
 BSTATUS Ext2CreateInode(
 	PEXT2_FILE_SYSTEM FileSystem,

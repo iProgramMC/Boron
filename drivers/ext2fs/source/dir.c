@@ -623,7 +623,7 @@ TryAgain:
 
 			// Dereference the old FCB and put the new FCB in its place.
 			Ext2AddLinkToInode(NewFcb);
-			Ext2RemoveLinkForInode(FcbToRemove, false);
+			Ext2RemoveLinkForInode(FcbToRemove);
 			Ext2DereferenceInode(FoundFcb);
 
 			FoundFcb = NewFcb;
@@ -953,14 +953,14 @@ BSTATUS Ext2Unlink(
 	}
 
 	// The directory has been mutated.  Now, remove a link from the inode, and return.
-	Ext2RemoveLinkForInode(InodeToRemove, false);
+	Ext2RemoveLinkForInode(InodeToRemove);
 
 	// If this is a directory, we need to remove two more references: one to the parent directory,
 	// and one to the removed inode itself.
 	if (NeedRemoveExtraReferences)
 	{
-		Ext2RemoveLinkForInode(DirectoryObject->Fcb, false);
-		Ext2RemoveLinkForInode(InodeToRemove, false);
+		Ext2RemoveLinkForInode(DirectoryObject->Fcb);
+		Ext2RemoveLinkForInode(InodeToRemove);
 	}
 
 	if (NeedUnlockFcb) {
