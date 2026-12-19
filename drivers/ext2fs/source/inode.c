@@ -173,7 +173,12 @@ void Ext2FreeInode(PFCB Fcb)
 		// Link count is zero.  This means we need to send the inode to the reclamation thread.
 		DbgPrint("Ext2FreeInode: Inode %u reached a link count of zero!", Ext->InodeNumber);
 
-		// TODO
+		Ext->InodeDataIsDirty = true;
+		Ext->Inode.DeleteTime = Ext2GetCurrentTime();
+
+		ASSERT(!Ext->AddedToDeletionList && "Deleting a node twice!?");
+		Ext->AddedToDeletionList = true;
+		InsertTailList(&FileSystem->DeletionListHead, &Ext->DeletionListEntry);
 
 		RemoveFromInodeCache = true;
 	}
@@ -208,6 +213,8 @@ void Ext2ReferenceInode(PFCB Fcb)
 {
 	PREP_EXT;
 	AtAddFetch(Ext->ReferenceCount, 1);
+
+	ASSERT(!Ext->AddedToDeletionList && "How did you recover THIS FCB?");
 }
 
 void Ext2CreateObject(PFCB Fcb, UNUSED PFILE_OBJECT FileObject)
@@ -972,11 +979,10 @@ BSTATUS Ext2CreateInode(
 	Ext->Inode.Uid = 0; // Corresponds to the root user on Linux systems.
 	Ext->Inode.Gid = 0; // Unspecified.
 
-	// TODO: Specify proper times by querying the current time.
-	// We'll specify 12/01/2026 for now.
-	Ext->Inode.AccessTime = 1796083200;
-	Ext->Inode.CreateTime = 1796083200;
-	Ext->Inode.ModifyTime = 1796083200;
+	uint32_t CurrentTime = Ext2GetCurrentTime();
+	Ext->Inode.AccessTime = CurrentTime;
+	Ext->Inode.CreateTime = CurrentTime;
+	Ext->Inode.ModifyTime = CurrentTime;
 
 	// Link count is 0 until they add it to a directory.
 	Ext->Inode.LinkCount = 0;

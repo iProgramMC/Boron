@@ -58,6 +58,10 @@ typedef struct _EXT2_FCB_EXT
 	bool AddedToInodeTree;
 	RBTREE_ENTRY InodeTreeEntry;
 
+	// This FCB's location in the file system's pending deletion list.
+	bool AddedToDeletionList;
+	LIST_ENTRY DeletionListEntry;
+
 	// This field tells us whether or not we need to re-validate
 	// when performing a "read directory" operation.
 	uint64_t Version;
@@ -128,7 +132,9 @@ struct _EXT2_FILE_SYSTEM
 	uint32_t BlockGroupCount;
 
 	// This is for lookup by inode #.
+	// NOTE: DeletionListHead is also guarded by the InodeTreeMutex.
 	RBTREE InodeTree;
+	LIST_ENTRY DeletionListHead;
 	FAST_MUTEX InodeTreeMutex;
 
 	// This mutex is for resource allocation.
@@ -231,3 +237,5 @@ BSTATUS Ext2Unlink(
 	uint64_t SearchInodeNumber,
 	bool AllowRemoveDirectory
 );
+
+uint32_t Ext2GetCurrentTime();

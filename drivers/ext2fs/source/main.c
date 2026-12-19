@@ -60,6 +60,16 @@ OBJECT_TYPE_INFO Ext2FileSystemTypeInfo =
 
 POBJECT_TYPE Ext2FileSystemType;
 
+// Returns the time in seconds since January 1st, 1970.
+//
+uint32_t Ext2GetCurrentTime()
+{
+	// TODO: Fetch the current time from the system.
+	//
+	// Right now, return 19/12/2026.
+	return 1797673260U;
+}
+
 BSTATUS Ext2CreateFileSystemObject(PEXT2_FILE_SYSTEM* Out)
 {
 	void* Object = NULL;
@@ -84,6 +94,7 @@ BSTATUS Ext2CreateFileSystemObject(PEXT2_FILE_SYSTEM* Out)
 
 	ExInitializeFastMutex(&FileSystem->InodeTreeMutex);
 	InitializeRbTree(&FileSystem->InodeTree);
+	InitializeListHead(&FileSystem->DeletionListHead);
 
 	ExInitializeFastMutex(&FileSystem->BlockAllocationMutex);
 	ExInitializeFastMutex(&FileSystem->InodeAllocationMutex);

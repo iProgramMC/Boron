@@ -217,3 +217,140 @@ BSTATUS Ext2AllocateInode(
 	ExReleaseFastMutex(&FileSystem->BlockAllocationMutex);
 	return STATUS_INSUFFICIENT_SPACE;
 }
+
+// NOTE: This does NOT set the deletion date on the inode. It only
+BSTATUS Ext2FreeInodeNumber(
+	PEXT2_FILE_SYSTEM FileSystem,
+	uint32_t InodeNumber,
+	bool IsDirectory
+)
+{
+	BSTATUS Status;
+	EXT2_BLOCK_GROUP_DESCRIPTOR Descriptor;
+	IO_STATUS_BLOCK IoStatusBlock;
+	uint32_t Buffer = 0;
+
+	// First, get the block group this inode is a part of.
+	uint32_t BlockGroupIndex, IndexInBlockGroup;
+	BlockGroupIndex = Ext2GetBlockGroupForInode(FileSystem, InodeNumber, &IndexInBlockGroup);
+
+	ExAcquireFastMutex(&FileSystem->BlockAllocationMutex, false);
+
+	// Read the block group descriptor.
+	Status = Ext2ReadBlockGroupDescriptor(
+		FileSystem,
+		BlockGroupIndex,
+		&Descriptor
+	);
+
+	if (FAILED(Status))
+	{
+		DbgPrint("Ext2FreeInodeNumber: Cannot read block descriptor: %s", RtlGetStatusString(Status));
+		ExReleaseFastMutex(&FileSystem->BlockAllocationMutex);
+		return Status;
+	}
+
+	uint32_t IntegerIndex, BitIndex;
+	IntegerIndex = IndexInBlockGroup / 32;
+	BitIndex = IndexInBlockGroup % 32;
+
+	uint64_t Address = (uint64_t) Descriptor.InodeBitmapBlockId * FileSystem->BlockSize;
+	Address += sizeof(uint32_t) * IntegerIndex;
+
+	Status = CcReadFileCopy(
+		FileSystem->File,
+		Address,
+		&Buffer,
+		sizeof (Buffer),
+		&IoStatusBlock
+	);
+
+	if (FAILED(Status))
+	{
+		DbgPrint("Ext2FreeInodeNumber: Cannot read inode bitmap: %s", RtlGetStatusString(Status));
+		ExReleaseFastMutex(&FileSystem->BlockAllocationMutex);
+		return Status;
+	}
+
+	// TODO: Big-endian support here.
+	uint32_t OldBuffer = Buffer;
+	Buffer &= ~(1U << BitIndex);
+
+	if (Buffer == OldBuffer)
+	{
+		DbgPrint("Ext2FreeInodeNumber: Inode %u already free.", InodeNumber);
+		ExReleaseFastMutex(&FileSystem->BlockAllocationMutex);
+		return STATUS_UNIMPLEMENTED;
+	}
+
+	Status = CcWriteFileCopy(
+		FileSystem->File,
+		Address,
+		&Buffer,
+		sizeof (Buffer),
+		&IoStatusBlock
+	);
+
+	if (FAILED(Status))
+	{
+		DbgPrint("Ext2FreeInodeNumber: Cannot read inode bitmap: %s", RtlGetStatusString(Status));
+		ExReleaseFastMutex(&FileSystem->BlockAllocationMutex);
+		return Status;
+	}
+
+	if (IsDirectory)
+	{
+		if (Descriptor.DirectoryCount == 0) {
+			DbgPrint(
+				"Ext2FreeInodeNumber: File system is likely corrupted, directory count is 0 "
+				"but we are freeing a directory inode."
+			);
+		}
+		else {
+			Descriptor.DirectoryCount--;
+		}
+	}
+
+	if (Descriptor.FreeInodeCount == 0xFFFF) {
+		DbgPrint(
+			"Ext2FreeInodeNumber: File system is likely corrupted, free inode count is 65535 "
+			"and we are trying to free an inode."
+		);
+	}
+	else {
+		Descriptor.FreeInodeCount--;
+	}
+
+	Status = Ext2WriteBlockGroupDescriptor(
+		FileSystem,
+		BlockGroupIndex,
+		&Descriptor
+	);
+
+	if (FAILED(Status))
+	{
+		// Attempt to roll back.
+		BSTATUS Status2;
+		Status2 = CcWriteFileCopy(
+			FileSystem->File,
+			Address,
+			&OldBuffer,
+			sizeof (OldBuffer),
+			&IoStatusBlock
+		);
+
+		if (FAILED(Status2)) {
+			DbgPrint("Ext2FreeInodeNumber failed: %s", RtlGetStatusString(Status));
+			DbgPrint("Ext2FreeInodeNumber: When trying to rollback, the write failed: %s", RtlGetStatusString(Status));
+			DbgPrint("This will likely mean mismatched metadata, so run e2fsck.");
+		}
+
+		ExReleaseFastMutex(&FileSystem->BlockAllocationMutex);
+		return Status;
+	}
+
+	Ext2ModifyFreeInodesSuperBlock(FileSystem, false);
+
+	ExReleaseFastMutex(&FileSystem->BlockAllocationMutex);
+	return STATUS_SUCCESS;
+}

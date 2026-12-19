@@ -64,3 +64,9 @@ uint32_t Ext2GetBlockGroupForInode(
 	uint32_t InodeIndex,
 	uint32_t* OutIndexInGroup
 );
+
+BSTATUS Ext2FreeInodeNumber(
+	PEXT2_FILE_SYSTEM FileSystem,
+	uint32_t InodeNumber,
+	bool IsDirectory
+);
