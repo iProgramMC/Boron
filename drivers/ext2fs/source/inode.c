@@ -14,6 +14,21 @@ Author:
 #include "ext2.h"
 #include "inode.h"
 
+uint32_t Ext2GetBlockGroupForInode(
+	PEXT2_FILE_SYSTEM FileSystem,
+	uint32_t InodeIndex,
+	uint32_t* OutIndexInGroup
+)
+{
+	ASSERT(InodeIndex != 0 && "Block 0 is not a valid inode number.");
+
+	InodeIndex--;
+
+	uint32_t InodesPerGroup = FileSystem->SuperBlock.InodesPerGroup;
+	*OutIndexInGroup = InodeIndex % InodesPerGroup;
+	return InodeIndex / InodesPerGroup;
+}
+
 int Ext2TypeIndicatorToFileType(uint8_t TypeIndicator)
 {
 	switch (TypeIndicator)
@@ -365,10 +380,8 @@ Retry:
 		// However, we will need to calculate the write-back address.
 
 		// Determine which block group this inode belongs to.
-		uint32_t InodeNo = InodeNumber - 1;
-
-		uint32_t InodesPerGroup = FileSystem->SuperBlock.InodesPerGroup;
-		uint32_t BlockGroup = InodeNo / InodesPerGroup;
+		uint32_t BlockGroup, InodeTableIndex;
+		BlockGroup = Ext2GetBlockGroupForInode(FileSystem, InodeNumber, &InodeTableIndex);
 
 		Status = Ext2ReadBlockGroupDescriptor(FileSystem, BlockGroup, &Descriptor);
 		if (FAILED(Status))
@@ -377,7 +390,6 @@ Retry:
 		// Get the block group's inode table address and the
 		// inode's index within that block group table.
 		uint32_t InodeTableAddr  = Descriptor.InodeTableBlockId;
-		uint32_t InodeTableIndex = InodeNo % InodesPerGroup;
 
 		// And finally, actually calculate the address.
 		uint64_t Address = BLOCK_ADDRESS(InodeTableAddr, FileSystem) + InodeTableIndex * FileSystem->InodeSize;

@@ -58,3 +58,9 @@ BSTATUS Ext2AllocateInode(
 );
 
 void Ext2UpdateBlockCountAfterAllocation(PFCB Fcb, uint32_t BlockCountToAdd);
+
+uint32_t Ext2GetBlockGroupForInode(
+	PEXT2_FILE_SYSTEM FileSystem,
+	uint32_t InodeIndex,
+	uint32_t* OutIndexInGroup
+);
