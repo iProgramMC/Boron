@@ -92,6 +92,19 @@ BSTATUS Ext2CreateFileSystemObject(PEXT2_FILE_SYSTEM* Out)
 
 	PEXT2_FILE_SYSTEM FileSystem = Object;
 
+	Status = PsCreateSystemThreadFast(
+		&FileSystem->ReclamationThread,
+		Ext2ReclaimThread,
+		FileSystem, // StartContext
+		true        // CreateSuspended
+	);
+
+	if (FAILED(Status))
+	{
+		ObDereferenceObject(FileSystem);
+		return Status;
+	}
+
 	ExInitializeFastMutex(&FileSystem->InodeTreeMutex);
 	InitializeRbTree(&FileSystem->InodeTree);
 	InitializeListHead(&FileSystem->DeletionListHead);
@@ -102,6 +115,8 @@ BSTATUS Ext2CreateFileSystemObject(PEXT2_FILE_SYSTEM* Out)
 	ExInitializeFastMutex(&FileSystem->TempBlockSizeBufferMutex);
 
 	KeInitializeSpinLock(&FileSystem->SuperBlockSpinLock);
+
+	KeInitializeSemaphore(&FileSystem->DeletionListSemaphore, 0);
 
 	*Out = FileSystem;
 	return STATUS_SUCCESS;

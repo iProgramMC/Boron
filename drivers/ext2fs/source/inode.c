@@ -143,8 +143,6 @@ PFCB Ext2CreateFcb(PEXT2_FILE_SYSTEM FileSystem, uint32_t InodeNumber)
 
 void Ext2FreeInode(PFCB Fcb)
 {
-	DbgPrint("Ext2FreeInode: %p", Fcb);
-
 	PREP_EXT;
 	if (!Ext->OwnerFS)
 	{
@@ -158,6 +156,9 @@ void Ext2FreeInode(PFCB Fcb)
 
 	bool DerefFileSystem = false;
 	bool RemoveFromInodeCache = true;
+
+	// sorry, I couldn't yet find a better way to signal this
+	bool FreeInode = false, RetainInode = false;
 
 	// TODO: Don't trash inodes right away, keep them around as a cache,
 	// which can be trimmed if the system runs out of memory.
@@ -180,10 +181,13 @@ void Ext2FreeInode(PFCB Fcb)
 		Ext->AddedToDeletionList = true;
 		InsertTailList(&FileSystem->DeletionListHead, &Ext->DeletionListEntry);
 
+		KeReleaseSemaphore(&FileSystem->DeletionListSemaphore, 1, RECLAIM_INCREMENT);
+
 		RemoveFromInodeCache = true;
+		RetainInode = true;
 	}
 
-	if (FileSystem && RemoveFromInodeCache)
+	if (RemoveFromInodeCache)
 	{
 		Ext->OwnerFS = NULL;
 
@@ -191,22 +195,20 @@ void Ext2FreeInode(PFCB Fcb)
 		if (Ext->AddedToInodeTree)
 		{
 			Ext->AddedToInodeTree = false;
+			FreeInode = true;
 			RemoveItemRbTree(&FileSystem->InodeTree, &Ext->InodeTreeEntry);
 		}
-
-		// Dereference the file system object too.
-		DerefFileSystem = true;
 	}
 
 	ReleaseInodeTreeMutex(FileSystem);
 
-	if (DerefFileSystem) {
+	if (FreeInode && !RetainInode)
+	{
+		DbgPrint("Ext2FreeInode: %p", Fcb);
 		ObDereferenceObject(FileSystem);
+		ExDeinitializeRwLock(&Ext->BlockRwlock);
+		IoFreeFcb(Fcb);
 	}
-
-	ExDeinitializeRwLock(&Ext->BlockRwlock);
-
-	IoFreeFcb(Fcb);
 }
 
 void Ext2ReferenceInode(PFCB Fcb)

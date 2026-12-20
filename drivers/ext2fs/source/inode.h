@@ -16,6 +16,8 @@ Author:
 // Prepare the extension.
 #define PREP_EXT PEXT2_FCB_EXT Ext = EXT(Fcb)
 
+#define RECLAIM_INCREMENT 1
+
 #define AcquireInodeTreeMutex(fs) ExAcquireFastMutex(&(fs)->InodeTreeMutex, false)
 #define ReleaseInodeTreeMutex(fs) ExReleaseFastMutex(&(fs)->InodeTreeMutex)
 

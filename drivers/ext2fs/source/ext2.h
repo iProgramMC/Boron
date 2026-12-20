@@ -22,6 +22,7 @@ Author:
 #include <mm.h>
 #include <cc.h>
 #include <ex.h>
+#include <ps.h>
 
 #include "dskstrct.h"
 
@@ -136,6 +137,7 @@ struct _EXT2_FILE_SYSTEM
 	RBTREE InodeTree;
 	LIST_ENTRY DeletionListHead;
 	FAST_MUTEX InodeTreeMutex;
+	KSEMAPHORE DeletionListSemaphore;
 
 	// This mutex is for resource allocation.
 	FAST_MUTEX BlockAllocationMutex;
@@ -156,6 +158,10 @@ struct _EXT2_FILE_SYSTEM
 
 	// This is a quick reference to the root directory.
 	PFCB RootInode;
+
+	// Thread that occupies itself with finishing the process of freeing inode FCBs.
+	PETHREAD ReclamationThread;
+	bool TerminateReclamationThread;
 };
 
 // ** Ext2 File System object type functions **
@@ -239,3 +245,6 @@ BSTATUS Ext2Unlink(
 );
 
 uint32_t Ext2GetCurrentTime();
+
+NO_RETURN
+void Ext2ReclaimThread(void* Context);

@@ -226,6 +226,8 @@ BSTATUS Ext2Mount(PDEVICE_OBJECT BackingDevice, PFILE_OBJECT BackingFile, POBJEC
 	// Now we can return success, finally.
 	LogMsg("Ext2: Found file system on %s.", Name);
 
+	// Start the reclamation thread.
+	KeSetSuspendedThread(&FileSystem->ReclamationThread->Tcb, false);
 
 Failure:
 	ObDereferenceObject(FileSystem);
