@@ -183,7 +183,7 @@ void NvmeSetupQueue(
 
 	KeInitializeDpc(&Qcb->Dpc, NvmeDpc, Qcb);
 	KeInitializeSpinLock(&Qcb->SpinLock);
-	KeInitializeSemaphore(&Qcb->Semaphore, ARRAY_COUNT(Qcb->Entries), SEMAPHORE_LIMIT_NONE);
+	KeInitializeSemaphore(&Qcb->Semaphore, ARRAY_COUNT(Qcb->Entries));
 
 	// Create the queue interrupt.
 	NvmeCreateInterruptForQueue(Qcb, MsixIndex, ContExtension->Controller);
