@@ -261,3 +261,6 @@ typedef struct
 CREATE_FILE_PARAMS, *PCREATE_FILE_PARAMS;
 
 #endif
+
+// Flags for OSDeleteFile
+#define IO_FORBID_DIRECTORY_DELETION (1 << 0)

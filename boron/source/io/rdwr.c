@@ -1359,4 +1359,174 @@ BSTATUS OSCreateSymbolicLink(
 	);
 }
 
+// Removes a file at a specified path.  Note that the path MUST NOT be null.
+BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
+{
+	BSTATUS Status;
+	OBJECT_ATTRIBUTES Attributes;
+	IO_STATUS_BLOCK IoStatusBlock;
+
+	const size_t MAX = (size_t) 0xFFFFFFFFFFFFFFFF;
+
+	Status = MmSafeCopy(&Attributes, ObjectAttributes, sizeof(Attributes), KeGetPreviousMode(), false);
+	if (FAILED(Status)) {
+		DbgPrint("OSDeleteFile: Cannot copy object attributes: %s", RtlGetStatusString(Status));
+		return Status;
+	}
+
+	if (Attributes.ObjectNameLength == 0) {
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	char* DirectoryPathBuffer = MmAllocatePool(POOL_PAGED, Attributes.ObjectNameLength + 1);
+	if (!DirectoryPathBuffer) {
+		DbgPrint("OSDeleteFile: Insufficient memory to allocate path buffer.");
+		return STATUS_INSUFFICIENT_MEMORY;
+	}
+
+	Status = MmSafeCopy(
+		DirectoryPathBuffer,
+		Attributes.ObjectName,
+		Attributes.ObjectNameLength,
+		KeGetPreviousMode(),
+		false   // VerifyDest
+	);
+
+	if (FAILED(Status)) {
+		DbgPrint("OSDeleteFile: Cannot copy path buffer: %s", RtlGetStatusString(Status));
+		return STATUS_INSUFFICIENT_MEMORY;
+	}
+
+	DirectoryPathBuffer[Attributes.ObjectNameLength] = 0;
+
+	// Trim out any trailing slashes.
+	for (size_t i = Attributes.ObjectNameLength - 1; i != MAX; i--)
+	{
+		if (DirectoryPathBuffer[i] != OB_PATH_SEPARATOR) {
+			break;
+		}
+		DirectoryPathBuffer[i] = 0;
+		Attributes.ObjectNameLength = i;
+	}
+
+	if (Attributes.ObjectNameLength == 0) {
+		DbgPrint("OSDeleteFile: Empty path name after trimming slashes.");
+		MmFreePool(DirectoryPathBuffer);
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	// Use the kernel-owned buffer now.
+	Attributes.ObjectName = DirectoryPathBuffer;
+
+	// Find where the directory path ends and where the actual file name starts.
+	const char* DirectoryName = NULL;
+	const char* FileName = Attributes.ObjectName;
+	for (size_t i = Attributes.ObjectNameLength - 1; i != MAX; i--)
+	{
+		if (Attributes.ObjectName[i] == 0) {
+			DbgPrint("OSDeleteFile: Path name contains zero.");
+			MmFreePool(DirectoryPathBuffer);
+			return STATUS_INVALID_PARAMETER;
+		}
+
+		if (Attributes.ObjectName[i] == OB_PATH_SEPARATOR) {
+			Attributes.ObjectName[i] = 0;
+			DirectoryName = Attributes.ObjectName;
+			FileName = &Attributes.ObjectName[i + 1];
+			break;
+		}
+	}
+
+	PFILE_OBJECT RootDirectory = NULL;
+
+	if (DirectoryName != NULL && DirectoryName[0] != 0)
+	{
+		// There is a directory we need to look up.
+		Attributes.ObjectName = DirectoryName;
+		Attributes.ObjectNameLength = strlen(DirectoryName);
+
+		HANDLE Handle;
+		Status = OSCreateFile(
+			&Handle,
+			&Attributes,
+			&IoStatusBlock,
+			0,              // FileAttributes
+			0,              // AllocationSize
+			IO_OPEN,
+			IO_FILE_DIRECTORY_FILE,
+			NULL,           // TargetName
+			0               // TargetNameLength
+		);
+
+		if (FAILED(Status))
+		{
+			DbgPrint("OSDeleteFile: Cannot open directory '%s': %s", DirectoryName, RtlGetStatusString(Status));
+			MmFreePool(DirectoryPathBuffer);
+			return Status;
+		}
+
+		// Use this handle as the current directory.
+		Status = ObReferenceObjectByHandle(Handle, IoFileType, (void**) &RootDirectory);
+		OSClose(Handle);
+
+		if (FAILED(Status))
+		{
+			DbgPrint("OSDeleteFile: Cannot reference object by handle (1): %s", RtlGetStatusString(Status));
+			MmFreePool(DirectoryPathBuffer);
+			return Status;
+		}
+
+	}
+	else if (Attributes.RootDirectory != HANDLE_NONE)
+	{
+		// Just reference the provided directory.
+		Status = ObReferenceObjectByHandle(Attributes.RootDirectory, IoFileType, (void**) &RootDirectory);
+
+		if (FAILED(Status))
+		{
+			DbgPrint("OSDeleteFile: Cannot reference object by handle (2): %s", RtlGetStatusString(Status));
+			MmFreePool(DirectoryPathBuffer);
+			return Status;
+		}
+	}
+	else
+	{
+		DbgPrint("OSDeleteFile: No root directory and a single path component was specified...");
+		MmFreePool(DirectoryPathBuffer);
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	// We have the root directory, request a deletion of the actual name
+	PFCB Fcb = RootDirectory->Fcb;
+	IO_UNLINK_METHOD UnlinkMethod = Fcb->DispatchTable->Unlink;
+	if (!UnlinkMethod) {
+		Status = STATUS_UNSUPPORTED_FUNCTION;
+		goto Fail;
+	}
+
+	bool AllowRemoveDirectory = true;
+	if (Flags & IO_FORBID_DIRECTORY_DELETION) {
+		AllowRemoveDirectory = false;
+	}
+
+	Status = IoLockFcbExclusive(Fcb);
+	if (FAILED(Status)) {
+		DbgPrint("OSDeleteFile: Failed to lock directory.");
+		goto Fail;
+	}
+
+	Status = UnlinkMethod(RootDirectory, FileName, 0, AllowRemoveDirectory);
+
+	IoUnlockFcb(Fcb);
+
+	if (FAILED(Status)) {
+		DbgPrint("OSDeleteFile: Failed to lock directory.");
+	}
+
+Fail:
+	ObDereferenceObject(RootDirectory);
+	MmFreePool(DirectoryPathBuffer);
+	return Status;
+}
+
 #endif
