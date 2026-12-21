@@ -252,7 +252,7 @@ BSTATUS Ext2CreateLink(
 				{
 					DbgPrint(
 						"Ext2: Well, uhh, that failed too.  Bummer.  %s",
-						RtlGetStatusString(Status)
+						RtlGetStatusString(Status2)
 					);
 				}
 
@@ -293,9 +293,24 @@ BSTATUS Ext2CreateLink(
 			return STATUS_INSUFFICIENT_SPACE;
 		}
 
+		if (DirEnt.InodeNumber == 0) {
+			// For placeholder directory entries, force their name length to 0 to
+			// make the calculations behave as if we're directly overwriting
+			NameLength = 0;
+		}
+		else if (NameLength == 0) {
+			DbgPrint("Ext2: Bad name length in directory entry.  Aborting.");
+			return STATUS_INSUFFICIENT_SPACE;
+		}
+
 		// Check if there is space inside of this directory entry.
-		int FreeSpace = (int)DirEnt.RecordLength - NameLength - sizeof(EXT2_DIRENT);
-		if (FreeSpace <= RequiredSpace)
+		int FreeSpace = (int)DirEnt.RecordLength - NameLength;
+
+		if (NameLength != 0) {
+			FreeSpace -= sizeof(EXT2_DIRENT);
+		}
+
+		if (FreeSpace < RequiredSpace)
 		{
 			// Not enough space here, skip this entry and try again.
 			Offset += DirEnt.RecordLength;
@@ -311,12 +326,23 @@ BSTATUS Ext2CreateLink(
 	if (FileSystem->SuperBlock.Version == 0)
 		NameLength = DirEnt.NameLength16;
 
-	size_t NewRecordLengthForThisDirEnt = sizeof(EXT2_DIRENT) + NameLength;
-	NewRecordLengthForThisDirEnt = (NewRecordLengthForThisDirEnt + 3) & ~3;
+	size_t NewRecordLengthForThisDirEnt;
 
-	// Make sure the offset is aligned to 4 and can fit the entry we're looking to modify.
-	NewEntryOffset = Offset + NewRecordLengthForThisDirEnt;
-	NewEntryOffset = (NewEntryOffset + 3) & ~3;
+	if (DirEnt.InodeNumber != 0)
+	{
+		NewRecordLengthForThisDirEnt = sizeof(EXT2_DIRENT) + NameLength;
+		NewRecordLengthForThisDirEnt = (NewRecordLengthForThisDirEnt + 3) & ~3;
+
+		// Make sure the offset is aligned to 4 and can fit the entry we're looking to modify.
+		NewEntryOffset = Offset + NewRecordLengthForThisDirEnt;
+		NewEntryOffset = (NewEntryOffset + 3) & ~3;
+	}
+	else
+	{
+		// Directly overwrite this entry.
+		NewRecordLengthForThisDirEnt = 0;
+		NewEntryOffset = Offset;
+	}
 
 	PFCB NewFcb = *InOutDestFcb;
 	if (!NewFcb)
@@ -351,24 +377,8 @@ BSTATUS Ext2CreateLink(
 		NewDirEnt.TypeIndicator = Ext2FileTypeToTypeIndicator(FileType);
 	}
 
-	// Try and write the new directory entry's header.
-	NewEntryOffset = Offset + NewRecordLengthForThisDirEnt;
-	Status = CcWriteFileCopy(
-		DirectoryObject,
-		NewEntryOffset,
-		&NewDirEnt,
-		sizeof(NewDirEnt),
-		&IoStatusBlock
-	);
-
-	if (FAILED(Status))
-	{
-	FailureCase:
-		Ext2DereferenceInode(NewFcb);
-		return Status;
-	}
-
-	// Try and write the string inside.
+	// Try and write the file's name.  Note that this write always happens inside free space,
+	// so if subsequent writes fail, this should be fine.
 	Status = CcWriteFileCopy(
 		DirectoryObject,
 		NewEntryOffset + sizeof(EXT2_DIRENT),
@@ -379,29 +389,32 @@ BSTATUS Ext2CreateLink(
 
 	if (FAILED(Status))
 	{
-		goto FailureCase;
+	FailureCase:
+		Ext2DereferenceInode(NewFcb);
+		return Status;
 	}
 
-	// OK, here comes the moment of truth.  We will need to modify the previous entry to point
-	// to our current one.
-	uint16_t OldRecordLength = DirEnt.RecordLength;
-	DirEnt.RecordLength = (uint16_t)(NewEntryOffset - Offset);
+	// Try and write the new directory entry's header.
 	Status = CcWriteFileCopy(
 		DirectoryObject,
-		Offset,
-		&DirEnt,
-		sizeof(DirEnt),
+		NewEntryOffset,
+		&NewDirEnt,
+		sizeof(NewDirEnt),
 		&IoStatusBlock
 	);
 
 	if (FAILED(Status))
 	{
-		// Well, we couldn't write it.  Hopefully CcWriteFileCopy didn't do a PARTIAL write...
-		// that would be REALLY bad.
-		DirEnt.RecordLength = OldRecordLength;
+		goto FailureCase;
+	}
 
-		// Try writing the old one over.  We don't care if this fails.
-		(void) CcWriteFileCopy(
+	// OK, here comes the moment of truth.  We may need to modify the previous entry to point
+	// to our current one.
+	if (NewRecordLengthForThisDirEnt != 0)
+	{
+		uint16_t OldRecordLength = DirEnt.RecordLength;
+		DirEnt.RecordLength = (uint16_t)(NewEntryOffset - Offset);
+		Status = CcWriteFileCopy(
 			DirectoryObject,
 			Offset,
 			&DirEnt,
@@ -409,7 +422,23 @@ BSTATUS Ext2CreateLink(
 			&IoStatusBlock
 		);
 
-		goto FailureCase;
+		if (FAILED(Status))
+		{
+			// Well, we couldn't write it.  Hopefully CcWriteFileCopy didn't do a PARTIAL write...
+			// that would be REALLY bad.
+			DirEnt.RecordLength = OldRecordLength;
+
+			// Try writing the old one over.  We don't care if this fails.
+			(void) CcWriteFileCopy(
+				DirectoryObject,
+				Offset,
+				&DirEnt,
+				sizeof(DirEnt),
+				&IoStatusBlock
+			);
+
+			goto FailureCase;
+		}
 	}
 
 	// OK, the write has succeeded.  Let's reference the inode, and return it.
