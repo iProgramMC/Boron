@@ -1361,18 +1361,56 @@ BSTATUS OSCreateSymbolicLink(
 
 #endif
 
-// Removes a file at a specified path.  Note that the path MUST NOT be null.
-BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
+//
+// Splits a path provided from an OBJECT_ATTRIBUTES structure.
+//
+// Example: IopSplitPathFromObjectAttributes(HandleToSomeDirectory, "dir1/dir2/dir3/test.txt")
+// results in:
+//
+// - ObjectAttributes containing RootDirectory = HandleToSomeDirectory and
+//   ObjectName = "dir1/dir2/dir3"
+//
+// - OutDirectoryName containing "dir1/dir2/dir3"
+//
+// - OutFileName containing "test.txt".
+//
+// - OutAllocatedBuffer contains the memory buffer that holds DirectoryName and FileName.  Must
+//   be freed.
+//
+// Parameters:
+//
+// - InObjectAttributesUser: User-provided, untrusted, pointer to an OBJECT_ATTRIBUTES structure
+//                           defining the current directory and the full path.
+//
+// - ObjectAttributes: Kernel-provided pointer to an OBJECT_ATTRIBUTES structure that will hold
+//                     the current directory, as well as the leading path components.
+//
+// - OutDirectoryName: The path components leading to the actual file target.
+//
+// - OutFileName: The trailing file name.
+//
+static BSTATUS IopSplitPathFromObjectAttributes(
+	POBJECT_ATTRIBUTES InObjectAttributesUser,
+	POBJECT_ATTRIBUTES ObjectAttributes,
+	const char** OutDirectoryName,
+	const char** OutFileName,
+	char** OutAllocatedBuffer
+)
 {
 	BSTATUS Status;
 	OBJECT_ATTRIBUTES Attributes;
-	IO_STATUS_BLOCK IoStatusBlock;
-
 	const size_t MAX = (size_t) 0xFFFFFFFFFFFFFFFF;
 
-	Status = MmSafeCopy(&Attributes, ObjectAttributes, sizeof(Attributes), KeGetPreviousMode(), false);
+	Status = MmSafeCopy(
+		&Attributes,
+		InObjectAttributesUser,
+		sizeof(Attributes),
+		KeGetPreviousMode(),
+		false   // VerifyDest
+	);
+
 	if (FAILED(Status)) {
-		DbgPrint("OSDeleteFile: Cannot copy object attributes: %s", RtlGetStatusString(Status));
+		DbgPrint("IopSplitPathFromObjectAttributes: Cannot copy object attributes: %s", RtlGetStatusString(Status));
 		return Status;
 	}
 
@@ -1382,7 +1420,7 @@ BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 
 	char* DirectoryPathBuffer = MmAllocatePool(POOL_PAGED, Attributes.ObjectNameLength + 1);
 	if (!DirectoryPathBuffer) {
-		DbgPrint("OSDeleteFile: Insufficient memory to allocate path buffer.");
+		DbgPrint("IopSplitPathFromObjectAttributes: Insufficient memory to allocate path buffer.");
 		return STATUS_INSUFFICIENT_MEMORY;
 	}
 
@@ -1395,7 +1433,7 @@ BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 	);
 
 	if (FAILED(Status)) {
-		DbgPrint("OSDeleteFile: Cannot copy path buffer: %s", RtlGetStatusString(Status));
+		DbgPrint("IopSplitPathFromObjectAttributes: Cannot copy path buffer: %s", RtlGetStatusString(Status));
 		return STATUS_INSUFFICIENT_MEMORY;
 	}
 
@@ -1412,7 +1450,7 @@ BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 	}
 
 	if (Attributes.ObjectNameLength == 0) {
-		DbgPrint("OSDeleteFile: Empty path name after trimming slashes.");
+		DbgPrint("IopSplitPathFromObjectAttributes: Empty path name after trimming slashes.");
 		MmFreePool(DirectoryPathBuffer);
 		return STATUS_INVALID_PARAMETER;
 	}
@@ -1426,7 +1464,7 @@ BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 	for (size_t i = Attributes.ObjectNameLength - 1; i != MAX; i--)
 	{
 		if (DirectoryPathBuffer[i] == 0) {
-			DbgPrint("OSDeleteFile: Path name contains zero.");
+			DbgPrint("IopSplitPathFromObjectAttributes: Path name contains zero.");
 			MmFreePool(DirectoryPathBuffer);
 			return STATUS_INVALID_PARAMETER;
 		}
@@ -1437,6 +1475,37 @@ BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 			FileName = &DirectoryPathBuffer[i + 1];
 			break;
 		}
+	}
+
+	*OutAllocatedBuffer = DirectoryPathBuffer;
+	*OutDirectoryName = DirectoryName;
+	*OutFileName = FileName;
+	memcpy(ObjectAttributes, &Attributes, sizeof Attributes);
+	return STATUS_SUCCESS;
+}
+
+// Removes a file at a specified path.  Note that the path MUST NOT be null.
+BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
+{
+	BSTATUS Status;
+	OBJECT_ATTRIBUTES Attributes;
+	IO_STATUS_BLOCK IoStatusBlock;
+
+	char* DirectoryPathBuffer = NULL;
+	const char* DirectoryName;
+	const char* FileName;
+
+	Status = IopSplitPathFromObjectAttributes(
+		ObjectAttributes,
+		&Attributes,
+		&DirectoryName,
+		&FileName,
+		&DirectoryPathBuffer
+	);
+
+	if (FAILED(Status)) {
+		DbgPrint("OSDeleteFile: Cannot parse path: %s", RtlGetStatusString(Status));
+		return Status;
 	}
 
 	PFILE_OBJECT RootDirectory = NULL;
