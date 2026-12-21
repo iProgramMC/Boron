@@ -17,6 +17,7 @@ Author:
 NO_RETURN
 void Ext2ReclaimThread(void* Context)
 {
+	bool Wait = false;
 	PEXT2_FILE_SYSTEM FileSystem = Context;
 
 	BSTATUS Status;
@@ -56,6 +57,14 @@ void Ext2ReclaimThread(void* Context)
 		ASSERT(Ext->Inode.LinkCount == 0);
 		ASSERT(Ext->OwnerFS == FileSystem);
 
+		// Resize this inode to 0 bytes.
+		Status = Ext2ResizeFile(Fcb, 0);
+		if (FAILED(Status))
+		{
+			DbgPrint("Ext2ReclaimThread: Could not resize inode %u to 0 bytes. %s", RtlGetStatusString(Status));
+			goto FailureCondition;
+		}
+
 		// Flush this inode's cache and metadata.
 		//
 		// TODO: Maybe we should just clear its cache without flushing to disk.
@@ -74,6 +83,22 @@ void Ext2ReclaimThread(void* Context)
 		ObDereferenceObject(FileSystem);
 		ExDeinitializeRwLock(&Ext->BlockRwlock);
 		IoFreeFcb(Fcb);
+		continue;
+
+	FailureCondition:
+		// re-insert it at the tail and try again.
+		ExAcquireFastMutex(&FileSystem->InodeTreeMutex, false);
+
+		Wait = IsListEmpty(&FileSystem->DeletionListHead);
+		InsertTailList(&FileSystem->DeletionListHead, &Ext->DeletionListEntry);
+
+		KeReleaseSemaphore(&FileSystem->DeletionListSemaphore, 1, RECLAIM_INCREMENT);
+
+		ExReleaseFastMutex(&FileSystem->InodeTreeMutex);
+
+		if (Wait) {
+			OSSleep(2000);
+		}
 	}
 
 	PsTerminateThread();

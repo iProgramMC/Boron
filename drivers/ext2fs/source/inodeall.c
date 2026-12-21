@@ -318,7 +318,7 @@ BSTATUS Ext2FreeInodeNumber(
 		);
 	}
 	else {
-		Descriptor.FreeInodeCount--;
+		Descriptor.FreeInodeCount++;
 	}
 
 	Status = Ext2WriteBlockGroupDescriptor(
