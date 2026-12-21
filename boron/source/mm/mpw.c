@@ -330,8 +330,6 @@ BSTATUS MmpTruncateFileCacheProcessEntry(MMPFN Pfn, uint64_t Offset, UNUSED void
 //
 // Truncates a region of the file cache, freeing every page beyond a certain offset.
 //
-// NOTE: I don't see why this
-//
 void MmTruncateFileCache(PFCB Fcb, uint64_t StartOffset)
 {
 	UNUSED BSTATUS Status;

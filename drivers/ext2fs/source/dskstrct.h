@@ -184,6 +184,8 @@ typedef struct _EXT2_DIRENT
 }
 EXT2_DIRENT, *PEXT2_DIRENT;
 
+static_assert(sizeof(EXT2_DIRENT) == 8);
+
 // Dirent type indicator
 enum
 {

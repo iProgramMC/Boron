@@ -14,6 +14,11 @@ Author:
 #include "ext2.h"
 #include "inode.h"
 
+static void Ext2DumpDirEnt(PEXT2_DIRENT DirEnt)
+{
+	DbgPrint("Dirent: Inode %u, Length %u, NameLength %u, TypeIndicator %u", DirEnt->InodeNumber, DirEnt->RecordLength, DirEnt->NameLength, DirEnt->TypeIndicator);
+}
+
 BSTATUS Ext2ReadDir(PIO_STATUS_BLOCK Iosb, PFILE_OBJECT FileObject, uint64_t Offset, uint64_t Version, PIO_DIRECTORY_ENTRY DirectoryEntry)
 {
 	BSTATUS Status;
@@ -27,6 +32,7 @@ BSTATUS Ext2ReadDir(PIO_STATUS_BLOCK Iosb, PFILE_OBJECT FileObject, uint64_t Off
 	if (Offset >= Ext2FileSize(Fcb))
 		return IOSB_STATUS(Iosb, STATUS_END_OF_FILE);
 
+Retry:
 	uint32_t ReadFlags = IO_RW_BYPASS_TYPE_CHECK;
 
 	// Check if this file was modified by comparing the Version with the FCB's version.  If it was,
@@ -74,14 +80,24 @@ BSTATUS Ext2ReadDir(PIO_STATUS_BLOCK Iosb, PFILE_OBJECT FileObject, uint64_t Off
 	if (NameLength > IO_MAX_NAME - 1)
 		NameLength = IO_MAX_NAME - 1;
 
-	if (Dirent.RecordLength < sizeof(Dirent) + NameLength) {
-		DbgPrint("ERROR: Record Length for a directory entry is less than expected! TODO (non-retracking)");
+	if (Dirent.RecordLength < sizeof(Dirent) + NameLength)
+	{
+		DbgPrint("Ext2ReadDir: ERROR: Record Length for a directory entry is less than expected! TODO (non-retracking)");
+		Ext2DumpDirEnt(&Dirent);
 		return IOSB_STATUS(Iosb, STATUS_END_OF_FILE);
+	}
+
+	if (Dirent.InodeNumber == 0)
+	{
+		// This is a deleted or a padding entry.  Skip this one.
+		Offset += Dirent.RecordLength;
+		goto Retry;
 	}
 
 	if (NameLength == 0)
 	{
-		DbgPrint("ERROR: Name length is zero.");
+		DbgPrint("Ext2ReadDir: ERROR: Name length is zero.");
+		Ext2DumpDirEnt(&Dirent);
 		return IOSB_STATUS(Iosb, STATUS_HARDWARE_IO_ERROR);
 	}
 
@@ -703,8 +719,9 @@ BSTATUS Ext2Unlink(
 	BSTATUS Status = STATUS_NAME_NOT_FOUND;
 	IO_DIRECTORY_ENTRY DirectoryEntry, PreviousDirectoryEntry;
 	IO_STATUS_BLOCK IoStatusBlock;
+	PEXT2_FILE_SYSTEM FileSystem = EXT(DirectoryObject->Fcb)->OwnerFS;
 	bool HavePreviousDirectoryEntry = false;
-	bool IsGoodOldRev = EXT(DirectoryObject->Fcb)->OwnerFS->SuperBlock.Version == 0;
+	bool IsGoodOldRev = FileSystem->SuperBlock.Version == 0;
 
 	if (!SearchName && !SearchInodeNumber) {
 		ASSERT(!"Invalid arguments for Ext2Unlink");
@@ -844,10 +861,6 @@ BSTATUS Ext2Unlink(
 		return Status;
 	}
 
-	// Expand the previous directory entry to cover this one's space, too.
-	// NOTE: After this line, we WON'T be using Ext2DirEnt any more.
-	PrevExt2DirEnt.RecordLength += Ext2DirEnt.RecordLength;
-
 	// Check if we can remove this.
 	bool NeedUnlockFcb = false;
 	bool NeedRemoveExtraReferences = false;
@@ -859,6 +872,7 @@ BSTATUS Ext2Unlink(
 			return STATUS_IS_A_DIRECTORY;
 		}
 
+		EXT2_DIRENT Ext2DirEntSub;
 		NeedRemoveExtraReferences = true;
 		NeedUnlockFcb = true;
 		IoLockFcbExclusive(InodeToRemove);
@@ -870,12 +884,11 @@ BSTATUS Ext2Unlink(
 		{
 			char Buffer[4];
 
-			// NOTE: Reusing Ext2DirEnt's slot because it's otherwise unused.
 			Status = CcReadFileCopyFcb(
 				InodeToRemove,
 				Offset,
-				&Ext2DirEnt,
-				sizeof (Ext2DirEnt),
+				&Ext2DirEntSub,
+				sizeof (Ext2DirEntSub),
 				&IoStatusBlock
 			);
 
@@ -895,8 +908,20 @@ BSTATUS Ext2Unlink(
 				return Status;
 			}
 
-			if (Ext2DirEnt.NameLength == 0 || Ext2DirEnt.NameLength > 2 ||
-				(IsGoodOldRev && Ext2DirEnt.NameLength16 > 2))
+			if (Ext2DirEntSub.RecordLength < sizeof(EXT2_DIRENT)) {
+				DbgPrint("Ext2Unlink: Corrupted directory.  RecordLength: %u", Ext2DirEntSub.RecordLength);
+				Status = STATUS_HARDWARE_IO_ERROR; // TODO: STATUS_SOFTWARE_IO_ERROR.
+				break;
+			}
+
+			if (Ext2DirEntSub.InodeNumber == 0) {
+				// This is a padding entry.
+				Offset += Ext2DirEntSub.RecordLength;
+				continue;
+			}
+
+			if (Ext2DirEntSub.NameLength == 0 || Ext2DirEntSub.NameLength > 2 ||
+				(IsGoodOldRev && Ext2DirEntSub.NameLength16 > 2))
 			{
 				// The name is already too long, so we don't need to read it.
 				IsDirectoryEmpty = false;
@@ -905,9 +930,9 @@ BSTATUS Ext2Unlink(
 
 			Status = CcReadFileCopyFcb(
 				InodeToRemove,
-				Offset + sizeof(Ext2DirEnt),
+				Offset + sizeof(Ext2DirEntSub),
 				Buffer,
-				Ext2DirEnt.NameLength,
+				Ext2DirEntSub.NameLength,
 				&IoStatusBlock
 			);
 
@@ -915,13 +940,15 @@ BSTATUS Ext2Unlink(
 				goto FailedToReadDirectoryContents;
 			}
 
-			Buffer[Ext2DirEnt.NameLength] = 0;
+			Buffer[Ext2DirEntSub.NameLength] = 0;
 
 			if (strcmp(Buffer, ".") == 0 || strcmp(Buffer, "..") == 0) {
 				// We expect this entry to be there.
+				Offset += Ext2DirEntSub.RecordLength;
 				continue;
 			}
 
+			DbgPrint("Found entry %s", Buffer);
 			IsDirectoryEmpty = false;
 			break;
 		}
@@ -938,16 +965,39 @@ BSTATUS Ext2Unlink(
 		}
 	}
 
-	Status = CcWriteFileCopy(
-		DirectoryObject,
-		LastOffset,
-		&PrevExt2DirEnt,
-		sizeof(PrevExt2DirEnt),
-		&IoStatusBlock
-	);
+	uint32_t PrevDirEntBlock = LastOffset >> FileSystem->SuperBlock.BlockSizeLog2;
+	uint32_t CurrentDirEntBlock = Offset >> FileSystem->SuperBlock.BlockSizeLog2;
+
+	if (PrevDirEntBlock == CurrentDirEntBlock)
+	{
+		// Expand the previous directory entry to cover this one's space, too.
+		PrevExt2DirEnt.RecordLength += Ext2DirEnt.RecordLength;
+
+		Status = CcWriteFileCopy(
+			DirectoryObject,
+			LastOffset,
+			&PrevExt2DirEnt,
+			sizeof(PrevExt2DirEnt),
+			&IoStatusBlock
+		);
+	}
+	else
+	{
+		Ext2DirEnt.NameLength = 0;
+		Ext2DirEnt.TypeIndicator = 0;
+		Ext2DirEnt.InodeNumber = 0;
+
+		Status = CcWriteFileCopy(
+			DirectoryObject,
+			LastOffset,
+			&Ext2DirEnt,
+			sizeof(Ext2DirEnt),
+			&IoStatusBlock
+		);
+	}
 
 	if (FAILED(Status)) {
-		DbgPrint("Ext2Unlink: Failed to read directory entry to modify.");
+		DbgPrint("Ext2Unlink: Failed to write the modified directory entry.");
 		Ext2DereferenceInode(InodeToRemove);
 		return Status;
 	}
