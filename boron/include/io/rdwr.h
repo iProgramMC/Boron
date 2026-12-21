@@ -144,6 +144,8 @@ BSTATUS OSCreateFile(
 
 BSTATUS OSSetLengthFile(HANDLE Handle, uint64_t* OldLength, uint64_t NewLength);
 
+BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags);
+
 #ifdef KERNEL
 
 BSTATUS OSCreateFileCall(

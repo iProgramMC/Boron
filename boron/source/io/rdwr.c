@@ -1359,6 +1359,8 @@ BSTATUS OSCreateSymbolicLink(
 	);
 }
 
+#endif
+
 // Removes a file at a specified path.  Note that the path MUST NOT be null.
 BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 {
@@ -1423,21 +1425,23 @@ BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 	const char* FileName = Attributes.ObjectName;
 	for (size_t i = Attributes.ObjectNameLength - 1; i != MAX; i--)
 	{
-		if (Attributes.ObjectName[i] == 0) {
+		if (DirectoryPathBuffer[i] == 0) {
 			DbgPrint("OSDeleteFile: Path name contains zero.");
 			MmFreePool(DirectoryPathBuffer);
 			return STATUS_INVALID_PARAMETER;
 		}
 
-		if (Attributes.ObjectName[i] == OB_PATH_SEPARATOR) {
-			Attributes.ObjectName[i] = 0;
-			DirectoryName = Attributes.ObjectName;
-			FileName = &Attributes.ObjectName[i + 1];
+		if (DirectoryPathBuffer[i] == OB_PATH_SEPARATOR) {
+			DirectoryPathBuffer[i] = 0;
+			DirectoryName = DirectoryPathBuffer;
+			FileName = &DirectoryPathBuffer[i + 1];
 			break;
 		}
 	}
 
 	PFILE_OBJECT RootDirectory = NULL;
+
+	DbgPrint("OSDeleteFile: dir '%s', file '%s'", DirectoryName ? DirectoryName : "(None)", FileName ? FileName : "(None)");
 
 	if (DirectoryName != NULL && DirectoryName[0] != 0)
 	{
@@ -1528,5 +1532,3 @@ Fail:
 	MmFreePool(DirectoryPathBuffer);
 	return Status;
 }
-
-#endif

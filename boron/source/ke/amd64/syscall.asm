@@ -32,6 +32,7 @@ extern OSCreateProcess
 extern OSCreateTerminal
 extern OSCreateTerminalIoHandles
 extern OSCreateThread
+extern OSDeleteFile
 extern OSDeviceIoControl
 extern OSDuplicateHandle
 extern OSExitProcess
@@ -145,6 +146,7 @@ KiSystemServiceTable:
 	dq OSWaitForSingleObject
 	dq OSWriteFile
 	dq OSWriteVirtualMemory
+	dq OSDeleteFile
 KiSystemServiceTableEnd:
 	nop
 

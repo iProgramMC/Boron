@@ -66,6 +66,8 @@ BSTATUS OSCreateThread(
 	bool CreateSuspended
 );
 
+BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags);
+
 BSTATUS OSDeviceIoControl(
 	HANDLE FileHandle,
 	int IoControlCode,

@@ -64,6 +64,7 @@ CALL 57, 5, OSWaitForMultipleObjects
 CALL 58, 3, OSWaitForSingleObject
 //   59     OSWriteFile
 CALL 60, 4, OSWriteVirtualMemory
+CALL 61, 2, OSDeleteFile
 
 // The following system calls use at least one 64-bit parameter.
 // On 32-bit, 64-bit arguments typically get passed as high/low pairs of 32-bit arguments.

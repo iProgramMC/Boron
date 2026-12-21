@@ -201,6 +201,7 @@ const void* const KiSystemServiceTable[] =
 	OSWaitForSingleObject,
 	OSWriteFile_Call,
 	OSWriteVirtualMemory,
+	OSDeleteFile,
 };
 
 #define KI_SYSCALL_COUNT ARRAY_COUNT(KiSystemServiceTable)
