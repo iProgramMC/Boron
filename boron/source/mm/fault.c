@@ -167,6 +167,7 @@ BSTATUS MiNormalFault(PEPROCESS Process, uintptr_t Va, PMMPTE PtePtr, KIPL Space
 		PFDbgPrint("MiNormalFault: For VA %p, more processing is required.  Perform it.", Va);
 
 		Status = MiPerformAdditionalProcessingForViewFault(View, ViewOffset);
+		ObDereferenceObject(View);
 
 		if (FAILED(Status))
 		{
