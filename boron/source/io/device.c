@@ -81,6 +81,7 @@ BSTATUS IoCreateDevice(
 
 	// Create the associated FCB.
 	DeviceObject->Fcb = IoAllocateFcb(
+		DeviceObject,
 		DeviceObject->DispatchTable,
 		FcbExtensionSize,
 		true

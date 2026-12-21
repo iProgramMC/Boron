@@ -90,14 +90,14 @@ BSTATUS TtyInitializeTerminal(void* TerminalV, void* Context)
 	if (FAILED(Status))
 		goto Fail1;
 
-	Terminal->HostFcb = IoAllocateFcb(&TtyHostDispatch, sizeof(TERMINAL_HOST), false);
+	Terminal->HostFcb = IoAllocateFcb(Terminal, &TtyHostDispatch, sizeof(TERMINAL_HOST), false);
 	if (!Terminal->HostFcb)
 	{
 		Status = STATUS_INSUFFICIENT_MEMORY;
 		goto Fail2;
 	}
 
-	Terminal->SessionFcb = IoAllocateFcb(&TtySessionDispatch, sizeof(TERMINAL_SESSION), false);
+	Terminal->SessionFcb = IoAllocateFcb(Terminal, &TtySessionDispatch, sizeof(TERMINAL_SESSION), false);
 	if (!Terminal->SessionFcb)
 	{
 		Status = STATUS_INSUFFICIENT_MEMORY;

@@ -158,6 +158,7 @@ BSTATUS IoCreateMessageQueue(
 
 	// Allocate the FCB.
 	MessageQueue->Fcb = IoAllocateFcb(
+		MessageQueue,
 		&IopMessageQueueDispatchTable,
 		sizeof(IO_MESSAGE_QUEUE_FCB_EXT),
 		false

@@ -15,6 +15,7 @@ Author:
 
 #ifdef DEBUG
 PFCB IoAllocateFcbDebug(
+	void* UniqueFSID,
 	PIO_DISPATCH_TABLE Dispatch,
 	size_t ExtensionSize,
 	bool NonPaged,
@@ -23,6 +24,7 @@ PFCB IoAllocateFcbDebug(
 )
 #else
 PFCB IoAllocateFcb(
+	void* UniqueFSID,
 	PIO_DISPATCH_TABLE Dispatch,
 	size_t ExtensionSize,
 	bool NonPaged
@@ -35,6 +37,7 @@ PFCB IoAllocateFcb(
 	if (!Fcb)
 		return NULL;
 
+	Fcb->UniqueFSID    = UniqueFSID;
 	Fcb->DispatchTable = Dispatch;
 	Fcb->ExtensionSize = ExtensionSize;
 

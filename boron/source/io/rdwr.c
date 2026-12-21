@@ -1603,3 +1603,12 @@ Fail:
 	MmFreePool(DirectoryPathBuffer);
 	return Status;
 }
+
+// TODO: Implement support for overriding this default behavior at the file system level.
+BSTATUS OSMoveFile(POBJECT_ATTRIBUTES OldPath, POBJECT_ATTRIBUTES NewPath)
+{
+	// TODO: Implement this
+	(void) OldPath;
+	(void) NewPath;
+	return STATUS_UNIMPLEMENTED;
+}

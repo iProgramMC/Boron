@@ -199,7 +199,7 @@ BSTATUS SyscfgParseDir(
 			continue;
 
 		// Found it!
-		PFCB NewFcb = IoAllocateFcb(&DispatchTable, sizeof(FCB_EXT), true);
+		PFCB NewFcb = IoAllocateFcb(gDeviceObject, &DispatchTable, sizeof(FCB_EXT), true);
 		if (!NewFcb)
 		{
 			DbgPrint("Parse path '%s' was found, but we ran out of memory!", ParsePath);

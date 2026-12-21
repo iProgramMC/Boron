@@ -28,6 +28,10 @@ typedef struct _FCB
 
 	IO_CACHE_INFO CacheInfo;
 
+	// Unique file system identification, that won't be accessed by the OS except for
+	// checking if two FCBs belong to the same file system.
+	void* UniqueFSID;
+
 	// FILE_TYPE
 	uint8_t FileType;
 	uint8_t BlockSizeLog; // Log of the block size (block size is 1 << BlockSizeLog)
@@ -57,15 +61,17 @@ FCB, *PFCB;
 #ifdef DEBUG
 
 PFCB IoAllocateFcbDebug(
-	PIO_DISPATCH_TABLE Dispatch,
+	void* UniqueFSID,
+	PIO_DISPATCH_TABLE DispatchTable,
 	size_t ExtensionSize,
 	bool NonPaged,
 	const char* SourceFileName,
 	int SourceLineNumber
 );
 
-#define IoAllocateFcb(Dispatch, ExtensionSize, NonPaged) IoAllocateFcbDebug(\
-	Dispatch,      \
+#define IoAllocateFcb(UniqueFSID, DispatchTable, ExtensionSize, NonPaged) IoAllocateFcbDebug(\
+	UniqueFSID,    \
+	DispatchTable, \
 	ExtensionSize, \
 	NonPaged,      \
 	__FILE__,      \
@@ -74,7 +80,12 @@ PFCB IoAllocateFcbDebug(
 
 #else
 
-PFCB IoAllocateFcb(PIO_DISPATCH_TABLE Dispatch, size_t ExtensionSize, bool NonPaged);
+PFCB IoAllocateFcb(
+	void* UniqueFSID,
+	PIO_DISPATCH_TABLE DispatchTable,
+	size_t ExtensionSize,
+	bool NonPaged
+);
 
 #endif
 

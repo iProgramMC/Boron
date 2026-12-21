@@ -28,6 +28,8 @@ Author:
 
 static uint64_t NextTmpfsInodeNumber = 1;
 
+static uint32_t TmpfsMarker = 0x46504D54;
+
 void TmpPurgeViewsForDeletedFileIfNeeded(PFCB Fcb);
 
 void TmpAddLink(PFCB Fcb)
@@ -867,7 +869,7 @@ IO_DISPATCH_TABLE TmpDispatchTable =
 BSTATUS TmpCreateFcb(PFCB* OutFcb, void* InitialAddress, uint64_t InitialLength, uint8_t FileType, PFCB ParentFcb, const char* Name)
 {
 	BSTATUS Status = STATUS_SUCCESS;
-	PFCB Fcb = IoAllocateFcb(&TmpDispatchTable, sizeof(TMPFS_EXT), true);
+	PFCB Fcb = IoAllocateFcb(&TmpfsMarker, &TmpDispatchTable, sizeof(TMPFS_EXT), true);
 	if (!Fcb)
 		return STATUS_INSUFFICIENT_MEMORY;
 

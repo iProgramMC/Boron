@@ -368,7 +368,16 @@ BSTATUS IoCreatePipeObject(PFILE_OBJECT* OutFileObject, PFCB* OutFcb, POBJECT_AT
 		return STATUS_UNIMPLEMENTED;
 	}
 
-	PFCB Fcb = IoAllocateFcb(&IopPipeDispatchTable, sizeof(PIPE) + BufferSize, false);
+	// NOTE: Using the dispatch table as UniqueFSID: they're going to all be technically
+	// in the same file system, but for the purposes that UniqueFSID is used, this doesn't
+	// matter.
+	PFCB Fcb = IoAllocateFcb(
+		&IopPipeDispatchTable, // UniqueFSID
+		&IopPipeDispatchTable, // DispatchTable
+		sizeof(PIPE) + BufferSize,
+		false
+	);
+
 	if (!Fcb)
 		return STATUS_INSUFFICIENT_MEMORY;
 

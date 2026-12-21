@@ -124,7 +124,7 @@ uint16_t Ext2FileTypeToInodeMode(uint32_t FileType)
 
 PFCB Ext2CreateFcb(PEXT2_FILE_SYSTEM FileSystem, uint32_t InodeNumber)
 {
-	PFCB Fcb = IoAllocateFcb(&Ext2DispatchTable, sizeof(EXT2_FCB_EXT), false);
+	PFCB Fcb = IoAllocateFcb(FileSystem, &Ext2DispatchTable, sizeof(EXT2_FCB_EXT), false);
 	if (!Fcb)
 		return Fcb;
 
