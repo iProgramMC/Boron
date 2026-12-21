@@ -58,6 +58,7 @@ void Ext2ReclaimThread(void* Context)
 		ASSERT(Ext->OwnerFS == FileSystem);
 
 		// Resize this inode to 0 bytes.
+		DbgPrint("Ext2ReclaimThread: Inode %u being resized to 0 bytes", Ext->InodeNumber);
 		Status = Ext2ResizeFile(Fcb, 0);
 		if (FAILED(Status))
 		{

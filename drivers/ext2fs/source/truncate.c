@@ -352,7 +352,7 @@ BSTATUS Ext2ResizeFile(PFCB Fcb, uint64_t NewLength)
 	//
 	// All the block slots that have been uncovered should be zero: otherwise, there will be
 	// information leaks.  TODO: Enforce this.
-	if (CurrentBlockCount >= NewBlockCount)
+	if (CurrentBlockCount <= NewBlockCount)
 	{
 		ExAcquireFastMutex(&Ext->InodeDataMutex, false);
 
