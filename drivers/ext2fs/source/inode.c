@@ -230,7 +230,17 @@ void Ext2DereferenceInode(PFCB Fcb)
 {
 	PREP_EXT;
 
+	ExAcquireFastMutex(&Ext->InodeDataMutex, false);
+	if (Ext->Inode.LinkCount == 0)
+	{
+		// Flush system file views; the reference count will drop to 0 if there aren't any
+		// processes that hold references to this FCB.
+		CcPurgeViewsForFile(Fcb);
+	}
+
 	uintptr_t Value = AtAddFetch(Ext->ReferenceCount, -1);
+	ExReleaseFastMutex(&Ext->InodeDataMutex);
+
 	if (Value == 0)
 	{
 		// TODO: Freshly dereferenced, add it to the to-be-reclaimed list.
