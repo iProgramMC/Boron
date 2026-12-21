@@ -91,6 +91,7 @@ enum
 	STATUS_MEMORY_NOT_RESERVED, // There is no memory reserved at that address
 	STATUS_MEMORY_COMMITTED,    // There is committed memory but decommit wasn't explicitly requested.
 	STATUS_CONFLICTING_ADDRESSES, // The given address range conflicts with existing address space, or overlaps multiple reserved regions, or overlaps unreserved regions.
+	STATUS_REMOVE_ENTRY,        // Private
 
 	// Execution error codes
 	STATUS_INVALID_EXECUTABLE,  // The executable file is invalid.

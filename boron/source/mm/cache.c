@@ -192,6 +192,11 @@ BSTATUS MmpForEachEntryByLevelCcb(
 			MmFreePhysicalPage(Pfn);
 			MmLockCcb(Ccb);
 
+			if (Status == STATUS_REMOVE_ENTRY) {
+				Ccb->Sla.Direct[i] = Ccb->Sla.DefaultEntry;
+				Status = STATUS_SUCCESS;
+			}
+
 			if (FAILED(Status)) {
 				break;
 			}
@@ -282,6 +287,11 @@ BSTATUS MmForEachEntryCcb(
 		Status = ProcessEntry(Pfn, i, ProcessEntryContext);
 		MmFreePhysicalPage(Pfn);
 		MmLockCcb(Ccb);
+
+		if (Status == STATUS_REMOVE_ENTRY) {
+			Ccb->Sla.Direct[i] = Ccb->Sla.DefaultEntry;
+			Status = STATUS_SUCCESS;
+		}
 
 		if (FAILED(Status)) {
 			goto EarlyExit;

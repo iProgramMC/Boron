@@ -85,6 +85,7 @@ static const char* const RtlpStatusCodes[] =
 	"The virtual address requested does not have a reserved memory range associated with it.",
 	"The memory could not be released because it hasn't been decommitted in its entirety.",
 	"The given address range conflicts with existing address space, or overlaps multiple regions.",
+	"STATUS_REMOVE_ENTRY",
 
 	"The executable file is invalid.",
 	"The executable file is valid, but for a machine type other than the current machine.",

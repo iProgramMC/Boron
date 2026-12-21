@@ -324,7 +324,7 @@ BSTATUS MmpTruncateFileCacheProcessEntry(MMPFN Pfn, uint64_t Offset, UNUSED void
 	// NOTE: Since we're holding a WEAK reference to this page, we don't need to call
 	// MmFreePhysicalPage.
 	MmRelinquishPageFromCache(Pfn);
-	return STATUS_SUCCESS;
+	return STATUS_REMOVE_ENTRY;
 }
 
 //
