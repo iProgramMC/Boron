@@ -1519,12 +1519,14 @@ BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 		goto Fail;
 	}
 
+	KPROCESSOR_MODE Mode = KeSetAddressMode(MODE_KERNEL);
 	Status = UnlinkMethod(RootDirectory, FileName, 0, AllowRemoveDirectory);
+	KeSetAddressMode(Mode);
 
 	IoUnlockFcb(Fcb);
 
 	if (FAILED(Status)) {
-		DbgPrint("OSDeleteFile: Failed to lock directory.");
+		DbgPrint("OSDeleteFile: Failed to delete the file: %s.", RtlGetStatusString(Status));
 	}
 
 Fail:
