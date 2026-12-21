@@ -54,6 +54,7 @@ void Ext2ReclaimThread(void* Context)
 		PFCB Fcb = FCB(Ext);
 		ASSERT(Ext->ReferenceCount == 0);
 		ASSERT(Ext->Inode.LinkCount == 0);
+		ASSERT(Ext->OwnerFS == FileSystem);
 
 		// Flush this inode's cache and metadata.
 		//

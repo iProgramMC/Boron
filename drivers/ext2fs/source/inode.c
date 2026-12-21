@@ -154,7 +154,6 @@ void Ext2FreeInode(PFCB Fcb)
 
 	PEXT2_FILE_SYSTEM FileSystem = Ext->OwnerFS;
 
-	bool DerefFileSystem = false;
 	bool RemoveFromInodeCache = true;
 
 	// sorry, I couldn't yet find a better way to signal this
@@ -189,8 +188,6 @@ void Ext2FreeInode(PFCB Fcb)
 
 	if (RemoveFromInodeCache)
 	{
-		Ext->OwnerFS = NULL;
-
 		// Remove it from the inode tree if it was added.
 		if (Ext->AddedToInodeTree)
 		{
@@ -206,6 +203,7 @@ void Ext2FreeInode(PFCB Fcb)
 	{
 		DbgPrint("Ext2FreeInode: %p", Fcb);
 		ObDereferenceObject(FileSystem);
+		Ext->OwnerFS = NULL;
 		ExDeinitializeRwLock(&Ext->BlockRwlock);
 		IoFreeFcb(Fcb);
 	}

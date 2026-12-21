@@ -813,7 +813,7 @@ BSTATUS Ext2Unlink(
 	);
 
 	if (FAILED(Status)) {
-		DbgPrint("Ext2Unlink: Failed to read directory entry to remove.");
+		DbgPrint("Ext2Unlink: Failed to read directory entry to remove: %s", RtlGetStatusString(Status));
 		return Status;
 	}
 
@@ -826,7 +826,7 @@ BSTATUS Ext2Unlink(
 	);
 
 	if (FAILED(Status)) {
-		DbgPrint("Ext2Unlink: Failed to read directory entry to modify.");
+		DbgPrint("Ext2Unlink: Failed to read directory entry to modify: %s", RtlGetStatusString(Status));
 		return Status;
 	}
 
