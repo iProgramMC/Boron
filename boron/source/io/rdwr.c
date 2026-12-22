@@ -1458,10 +1458,17 @@ static BSTATUS IopSplitPathFromObjectAttributes(
 	// Use the kernel-owned buffer now.
 	Attributes.ObjectName = DirectoryPathBuffer;
 
+	if (DirectoryPathBuffer[0] == '/') {
+		Attributes.RootDirectory = HANDLE_NONE;
+	}
+
 	// Find where the directory path ends and where the actual file name starts.
+	//
+	// NOTE: If the first character is OB_PATH_SEPARATOR, and no separators have been found
+	// since then, DirectoryName should be NULL and the root directory should be HANDLE_NONE.
 	const char* DirectoryName = NULL;
 	const char* FileName = Attributes.ObjectName;
-	for (size_t i = Attributes.ObjectNameLength - 1; i != MAX; i--)
+	for (size_t i = Attributes.ObjectNameLength - 1; i != 0; i--)
 	{
 		if (DirectoryPathBuffer[i] == 0) {
 			DbgPrint("IopSplitPathFromObjectAttributes: Path name contains zero.");
@@ -1477,6 +1484,9 @@ static BSTATUS IopSplitPathFromObjectAttributes(
 		}
 	}
 
+	Attributes.ObjectName = DirectoryName;
+	Attributes.ObjectNameLength = DirectoryName ? strlen(DirectoryName) : 0;
+
 	*OutAllocatedBuffer = DirectoryPathBuffer;
 	*OutDirectoryName = DirectoryName;
 	*OutFileName = FileName;
@@ -1484,12 +1494,72 @@ static BSTATUS IopSplitPathFromObjectAttributes(
 	return STATUS_SUCCESS;
 }
 
+// Utility function to open a directory.
+BSTATUS IopOpenDirectory(HANDLE RootDirectory, const char* DirectoryName, PFILE_OBJECT* OutDirectory)
+{
+	BSTATUS Status;
+	IO_STATUS_BLOCK IoStatusBlock;
+
+	if (DirectoryName != NULL && DirectoryName[0] != 0)
+	{
+		// There is a directory we need to look up.
+		OBJECT_ATTRIBUTES Attributes;
+		Attributes.ObjectName = DirectoryName;
+		Attributes.ObjectNameLength = strlen(DirectoryName);
+		Attributes.RootDirectory = RootDirectory;
+		Attributes.OpenFlags = 0;
+
+		HANDLE Handle;
+		Status = OSCreateFile(
+			&Handle,
+			&Attributes,
+			&IoStatusBlock,
+			0,              // FileAttributes
+			0,              // AllocationSize
+			IO_OPEN,
+			IO_FILE_DIRECTORY_FILE,
+			NULL,           // TargetName
+			0               // TargetNameLength
+		);
+
+		if (FAILED(Status))
+		{
+			DbgPrint("IopOpenDirectory: Cannot open directory '%s': %s", DirectoryName, RtlGetStatusString(Status));
+			return Status;
+		}
+
+		// Use this handle as the current directory.
+		Status = ObReferenceObjectByHandle(Handle, IoFileType, (void**) OutDirectory);
+		OSClose(Handle);
+
+		if (FAILED(Status)) {
+			DbgPrint("IopOpenDirectory: Cannot reference object by handle (1): %s", RtlGetStatusString(Status));
+		}
+
+		return Status;
+	}
+
+	if (RootDirectory == HANDLE_NONE)
+	{
+		DbgPrint("IopOpenDirectory: No root directory and a single path component was specified...");
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	// Just reference the provided directory.
+	Status = ObReferenceObjectByHandle(RootDirectory, IoFileType, (void**) &RootDirectory);
+
+	if (FAILED(Status)) {
+		DbgPrint("IopOpenDirectory: Cannot reference object by handle (2): %s", RtlGetStatusString(Status));
+	}
+
+	return Status;
+}
+
 // Removes a file at a specified path.  Note that the path MUST NOT be null.
 BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 {
 	BSTATUS Status;
 	OBJECT_ATTRIBUTES Attributes;
-	IO_STATUS_BLOCK IoStatusBlock;
 
 	char* DirectoryPathBuffer = NULL;
 	const char* DirectoryName;
@@ -1509,64 +1579,13 @@ BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 	}
 
 	PFILE_OBJECT RootDirectory = NULL;
+	Status = IopOpenDirectory(Attributes.RootDirectory, DirectoryName, &RootDirectory);
 
-	DbgPrint("OSDeleteFile: dir '%s', file '%s'", DirectoryName ? DirectoryName : "(None)", FileName ? FileName : "(None)");
-
-	if (DirectoryName != NULL && DirectoryName[0] != 0)
+	if (FAILED(Status))
 	{
-		// There is a directory we need to look up.
-		Attributes.ObjectName = DirectoryName;
-		Attributes.ObjectNameLength = strlen(DirectoryName);
-
-		HANDLE Handle;
-		Status = OSCreateFile(
-			&Handle,
-			&Attributes,
-			&IoStatusBlock,
-			0,              // FileAttributes
-			0,              // AllocationSize
-			IO_OPEN,
-			IO_FILE_DIRECTORY_FILE,
-			NULL,           // TargetName
-			0               // TargetNameLength
-		);
-
-		if (FAILED(Status))
-		{
-			DbgPrint("OSDeleteFile: Cannot open directory '%s': %s", DirectoryName, RtlGetStatusString(Status));
-			MmFreePool(DirectoryPathBuffer);
-			return Status;
-		}
-
-		// Use this handle as the current directory.
-		Status = ObReferenceObjectByHandle(Handle, IoFileType, (void**) &RootDirectory);
-		OSClose(Handle);
-
-		if (FAILED(Status))
-		{
-			DbgPrint("OSDeleteFile: Cannot reference object by handle (1): %s", RtlGetStatusString(Status));
-			MmFreePool(DirectoryPathBuffer);
-			return Status;
-		}
-
-	}
-	else if (Attributes.RootDirectory != HANDLE_NONE)
-	{
-		// Just reference the provided directory.
-		Status = ObReferenceObjectByHandle(Attributes.RootDirectory, IoFileType, (void**) &RootDirectory);
-
-		if (FAILED(Status))
-		{
-			DbgPrint("OSDeleteFile: Cannot reference object by handle (2): %s", RtlGetStatusString(Status));
-			MmFreePool(DirectoryPathBuffer);
-			return Status;
-		}
-	}
-	else
-	{
-		DbgPrint("OSDeleteFile: No root directory and a single path component was specified...");
+		DbgPrint("OSDeleteFile: Cannot resolve parent directory: %s", RtlGetStatusString(Status));
 		MmFreePool(DirectoryPathBuffer);
-		return STATUS_INVALID_PARAMETER;
+		return Status;
 	}
 
 	// We have the root directory, request a deletion of the actual name
@@ -1602,13 +1621,4 @@ Fail:
 	ObDereferenceObject(RootDirectory);
 	MmFreePool(DirectoryPathBuffer);
 	return Status;
-}
-
-// TODO: Implement support for overriding this default behavior at the file system level.
-BSTATUS OSMoveFile(POBJECT_ATTRIBUTES OldPath, POBJECT_ATTRIBUTES NewPath)
-{
-	// TODO: Implement this
-	(void) OldPath;
-	(void) NewPath;
-	return STATUS_UNIMPLEMENTED;
 }
