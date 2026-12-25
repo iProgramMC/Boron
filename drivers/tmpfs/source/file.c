@@ -15,6 +15,8 @@ Author:
 #include "tmpfs.h"
 #include <cc.h>
 
+static_assert(PFN_INVALID == 0xFFFFFFFF || (uint64_t) PFN_INVALID == 0xFFFFFFFFFFFFFFFF, "PFN must be filled with 1s");
+
 #define TMPFS_TIMEOUT 2000
 #define TMPFS_MUTEX_LEVEL 3 // TODO: We may want to outright remove mutex levels.
 
@@ -62,7 +64,7 @@ void TmpDereferenceFcb(PFCB Fcb)
 
 		for (size_t i = 0; i < Ext->PageListCount; i++)
 		{
-			if (Ext->PageList[i]) {
+			if (Ext->PageList[i] != PFN_INVALID) {
 				MmFreePhysicalPage(Ext->PageList[i]);
 			}
 		}
@@ -117,7 +119,7 @@ BSTATUS TmpBackingMemory(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset)
 	Offset /= PAGE_SIZE;
 	ASSERT(Offset < Ext->PageListCount);
 
-	if (!Ext->PageList[Offset])
+	if (Ext->PageList[Offset] == PFN_INVALID)
 	{
 		// Allocate a new page, fill it in with the initial memory if needed,
 		// and assign it to the page list.
@@ -222,12 +224,12 @@ BSTATUS TmpResize(PFCB Fcb, uint64_t NewLength)
 		if (Ext->PageList)
 		{
 			memcpy(NewPageList, Ext->PageList, sizeof(MMPFN) * Ext->PageListCount);
-			memset(NewPageList + Ext->PageListCount, 0, sizeof(MMPFN) * (NewPageListCount - Ext->PageListCount));
+			memset(NewPageList + Ext->PageListCount, 0xFF, sizeof(MMPFN) * (NewPageListCount - Ext->PageListCount));
 			MmFreePool(Ext->PageList);
 		}
 		else
 		{
-			memset(NewPageList, 0, sizeof(MMPFN) * NewPageListCount);
+			memset(NewPageList, 0xFF, sizeof(MMPFN) * NewPageListCount);
 		}
 
 		Ext->PageList = NewPageList;
@@ -238,7 +240,7 @@ BSTATUS TmpResize(PFCB Fcb, uint64_t NewLength)
 		// Free everything.
 		for (size_t i = 0; i < Ext->PageListCount; i++)
 		{
-			if (Ext->PageList[i] != 0) {
+			if (Ext->PageList[i] != PFN_INVALID) {
 				MmFreePhysicalPage(Ext->PageList[i]);
 			}
 		}
@@ -267,7 +269,7 @@ BSTATUS TmpResize(PFCB Fcb, uint64_t NewLength)
 			// Free all the cut-off pages.
 			for (size_t i = NewPageListCount; i < Ext->PageListCount; i++)
 			{
-				if (Ext->PageList[i] != 0) {
+				if (Ext->PageList[i] != PFN_INVALID) {
 					MmFreePhysicalPage(Ext->PageList[i]);
 				}
 			}
@@ -276,7 +278,7 @@ BSTATUS TmpResize(PFCB Fcb, uint64_t NewLength)
 		}
 		else
 		{
-			memset(NewPageList, 0, sizeof(MMPFN) * NewPageListCount);
+			memset(NewPageList, 0xFF, sizeof(MMPFN) * NewPageListCount);
 		}
 
 		Ext->PageList = NewPageList;
