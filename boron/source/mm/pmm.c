@@ -915,6 +915,9 @@ void MmFreePhysicalPage(MMPFN pfn)
 
 	PMMPFDBE PageFrame = MmGetPageFrameFromPFN(pfn);
 
+	if (!(PageFrame->Type == PF_TYPE_USED || PageFrame->Type == PF_TYPE_RECLAIM || PageFrame->Type == PF_TYPE_MMIO)) {
+		DbgPrint("Error, this is bad.  PFN %d has type %d", pfn, PageFrame->Type);
+	}
 	ASSERT(PageFrame->Type == PF_TYPE_USED || PageFrame->Type == PF_TYPE_RECLAIM || PageFrame->Type == PF_TYPE_MMIO);
 
 	int RefCount = --PageFrame->RefCount;

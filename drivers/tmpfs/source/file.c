@@ -237,7 +237,11 @@ BSTATUS TmpResize(PFCB Fcb, uint64_t NewLength)
 	{
 		// Free everything.
 		for (size_t i = 0; i < Ext->PageListCount; i++)
-			MmFreePhysicalPage(Ext->PageList[i]);
+		{
+			if (Ext->PageList[i] != 0) {
+				MmFreePhysicalPage(Ext->PageList[i]);
+			}
+		}
 
 		MmFreePool(Ext->PageList);
 		Ext->PageList = NULL;
@@ -262,7 +266,11 @@ BSTATUS TmpResize(PFCB Fcb, uint64_t NewLength)
 
 			// Free all the cut-off pages.
 			for (size_t i = NewPageListCount; i < Ext->PageListCount; i++)
-				MmFreePhysicalPage(Ext->PageList[i]);
+			{
+				if (Ext->PageList[i] != 0) {
+					MmFreePhysicalPage(Ext->PageList[i]);
+				}
+			}
 
 			MmFreePool(Ext->PageList);
 		}
