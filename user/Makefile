@@ -17,6 +17,8 @@ APPS := \
 	mkdir \
 	delete \
 	sync \
+	mv \
+	mklink \
 	VideoTerminal \
 	TestHarness \
 	MinimalShell \

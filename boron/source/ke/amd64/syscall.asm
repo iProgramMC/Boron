@@ -26,6 +26,7 @@ extern OSClose
 extern OSCloseAllUninheritableHandles
 extern OSCreateEvent
 extern OSCreateFileCall
+extern OSCreateLink
 extern OSCreateMutex
 extern OSCreatePipe
 extern OSCreateProcess
@@ -51,6 +52,7 @@ extern OSGetTickCount
 extern OSGetTickFrequency
 extern OSGetVersionNumber
 extern OSMapViewOfObject
+extern OSMoveFile
 extern OSOpenEvent
 extern OSOpenMutex
 extern OSOutputDebugString
@@ -147,6 +149,8 @@ KiSystemServiceTable:
 	dq OSWriteFile
 	dq OSWriteVirtualMemory
 	dq OSDeleteFile
+	dq OSMoveFile
+	dq OSCreateLink
 KiSystemServiceTableEnd:
 	nop
 

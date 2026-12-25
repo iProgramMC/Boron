@@ -1797,3 +1797,8 @@ Failure:
 	MmFreePool(DestDirectoryPathBuffer);
 	return Status;
 }
+
+BSTATUS OSCreateLink(HANDLE FileHandle, POBJECT_ATTRIBUTES DestinationPath)
+{
+	return STATUS_UNIMPLEMENTED;
+}

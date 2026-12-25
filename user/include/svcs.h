@@ -37,6 +37,8 @@ BSTATUS OSCreateFileCall(
 
 BSTATUS OSCreateEvent(PHANDLE OutHandle, POBJECT_ATTRIBUTES ObjectAttributes, int EventType, bool State);
 
+BSTATUS OSCreateLink(HANDLE FileHandle, POBJECT_ATTRIBUTES DestinationPath);
+
 BSTATUS OSCreateMutex(PHANDLE OutHandle, POBJECT_ATTRIBUTES ObjectAttributes);
 
 BSTATUS OSCreatePipe(PHANDLE OutHandle, POBJECT_ATTRIBUTES ObjectAttributes, size_t BufferSize, bool NonBlock);
@@ -134,6 +136,8 @@ BSTATUS OSMapViewOfObject(
 	uint64_t SectionOffset,
 	int Protection
 );
+
+BSTATUS OSMoveFile(POBJECT_ATTRIBUTES SourcePath, POBJECT_ATTRIBUTES DestinationPath);
 
 BSTATUS OSOpenEvent(PHANDLE OutHandle, POBJECT_ATTRIBUTES ObjectAttributes);
 
