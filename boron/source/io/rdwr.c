@@ -1687,6 +1687,7 @@ BSTATUS OSMoveFile(POBJECT_ATTRIBUTES SourcePathUser, POBJECT_ATTRIBUTES Destina
 	IO_UNLINK_METHOD Unlink;
 	PFCB TargetFcb;
 	PFCB AcquireFirst, AcquireSecond;
+	KPROCESSOR_MODE Mode;
 
 	// If the directories are in different file systems...
 	DispatchTable = SourceDirectory->Fcb->DispatchTable;
@@ -1732,6 +1733,7 @@ BSTATUS OSMoveFile(POBJECT_ATTRIBUTES SourcePathUser, POBJECT_ATTRIBUTES Destina
 	// This is the actual rename operation.
 	//
 	// STEP 1: Find the source file name.
+	Mode = KeSetAddressMode(MODE_KERNEL);
 	Status = ParseDir(
 		&IoStatusBlock,
 		SourceDirectory,
@@ -1739,6 +1741,7 @@ BSTATUS OSMoveFile(POBJECT_ATTRIBUTES SourcePathUser, POBJECT_ATTRIBUTES Destina
 		0,
 		&ParseContext
 	);
+	KeSetAddressMode(Mode);
 
 	if (FAILED(Status)) {
 		DbgPrint("OSMoveFile: ParseDir(%s) failed: %s", SourceFileName, RtlGetStatusString(Status));
@@ -1757,11 +1760,13 @@ BSTATUS OSMoveFile(POBJECT_ATTRIBUTES SourcePathUser, POBJECT_ATTRIBUTES Destina
 	//
 	// TODO: On FAT, MakeLink will be unsupported by default, because cluster chains don't have
 	// reference counts.  Look into enabling double-references temporarily.
+	Mode = KeSetAddressMode(MODE_KERNEL);
 	Status = MakeHardLink(
 		DestinationDirectory,
 		DestFileName,
 		TargetFcb
 	);
+	KeSetAddressMode(Mode);
 
 	if (FAILED(Status)) {
 		DbgPrint("OSMoveFile: MakeLink(%s) failed: %s", DestFileName, RtlGetStatusString(Status));
@@ -1769,12 +1774,14 @@ BSTATUS OSMoveFile(POBJECT_ATTRIBUTES SourcePathUser, POBJECT_ATTRIBUTES Destina
 	}
 
 	// STEP 3:  Delete the old link.
+	Mode = KeSetAddressMode(MODE_KERNEL);
 	Status = Unlink(
 		SourceDirectory,
 		SourceFileName,
 		TargetFcb,
 		false   // AllowRemoveDirectory
 	);
+	KeSetAddressMode(Mode);
 
 	if (FAILED(Status))
 	{
