@@ -1546,7 +1546,7 @@ BSTATUS IopOpenDirectory(HANDLE RootDirectory, const char* DirectoryName, PFILE_
 	}
 
 	// Just reference the provided directory.
-	Status = ObReferenceObjectByHandle(RootDirectory, IoFileType, (void**) &RootDirectory);
+	Status = ObReferenceObjectByHandle(RootDirectory, IoFileType, (void**) OutDirectory);
 
 	if (FAILED(Status)) {
 		DbgPrint("IopOpenDirectory: Cannot reference object by handle (2): %s", RtlGetStatusString(Status));
