@@ -889,7 +889,7 @@ BSTATUS Ext2Unlink(
 	PFCB InodeToRemove;
 	Status = Ext2OpenInode(EXT(DirectoryObject->Fcb)->OwnerFS, Ext2DirEnt.InodeNumber, &InodeToRemove);
 	if (FAILED(Status)) {
-		DbgPrint("Ext2Unlink: Could not load inode %u to remove.");
+		DbgPrint("Ext2Unlink: Could not load inode %u to remove.", Ext2DirEnt.InodeNumber);
 		return Status;
 	}
 
@@ -1021,7 +1021,7 @@ BSTATUS Ext2Unlink(
 
 		Status = CcWriteFileCopy(
 			DirectoryObject,
-			LastOffset,
+			Offset,
 			&Ext2DirEnt,
 			sizeof(Ext2DirEnt),
 			&IoStatusBlock
