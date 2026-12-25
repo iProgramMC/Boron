@@ -1798,7 +1798,73 @@ Failure:
 	return Status;
 }
 
-BSTATUS OSCreateLink(HANDLE FileHandle, POBJECT_ATTRIBUTES DestinationPath)
+BSTATUS OSCreateLink(HANDLE FileHandle, POBJECT_ATTRIBUTES ObjectAttributes)
 {
-	return STATUS_UNIMPLEMENTED;
+	BSTATUS Status;
+	OBJECT_ATTRIBUTES Attributes;
+
+	char* DirectoryPathBuffer = NULL;
+	const char* DirectoryName;
+	const char* FileName;
+
+	Status = IopSplitPathFromObjectAttributes(
+		ObjectAttributes,
+		&Attributes,
+		&DirectoryName,
+		&FileName,
+		&DirectoryPathBuffer
+	);
+
+	if (FAILED(Status)) {
+		DbgPrint("OSCreateLink: Cannot parse path: %s", RtlGetStatusString(Status));
+		return Status;
+	}
+
+	PFILE_OBJECT RootDirectory = NULL;
+	Status = IopOpenDirectory(Attributes.RootDirectory, DirectoryName, &RootDirectory);
+
+	if (FAILED(Status))
+	{
+		DbgPrint("OSCreateLink: Cannot resolve parent directory: %s", RtlGetStatusString(Status));
+		MmFreePool(DirectoryPathBuffer);
+		return Status;
+	}
+
+	// We have the root directory, request a deletion of the actual name
+	PFILE_OBJECT TargetFileObject;
+	PFCB Fcb = RootDirectory->Fcb;
+	IO_MAKE_LINK_METHOD MakeHardLink = Fcb->DispatchTable->MakeHardLink;
+	if (!MakeHardLink) {
+		Status = STATUS_UNSUPPORTED_FUNCTION;
+		goto Fail;
+	}
+
+	Status = ObReferenceObjectByHandle(FileHandle, IoFileType, (void**) &TargetFileObject);
+	if (FAILED(Status)) {
+		DbgPrint("OSCreateLink: Cannot reference handle: %s", RtlGetStatusString(Status));
+		goto Fail;
+	}
+
+	Status = IoLockFcbExclusive(Fcb);
+	if (FAILED(Status)) {
+		DbgPrint("OSDeleteFile: Failed to lock directory.");
+		goto Fail2;
+	}
+
+	KPROCESSOR_MODE Mode = KeSetAddressMode(MODE_KERNEL);
+	Status = MakeHardLink(RootDirectory, FileName, TargetFileObject->Fcb);
+	KeSetAddressMode(Mode);
+
+	IoUnlockFcb(Fcb);
+
+	if (FAILED(Status)) {
+		DbgPrint("OSCreateLink: Failed to create a link: %s.", RtlGetStatusString(Status));
+	}
+
+Fail2:
+	ObDereferenceObject(TargetFileObject);
+Fail:
+	ObDereferenceObject(RootDirectory);
+	MmFreePool(DirectoryPathBuffer);
+	return Status;
 }
