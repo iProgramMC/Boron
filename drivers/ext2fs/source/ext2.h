@@ -240,7 +240,7 @@ BSTATUS Ext2CreateInode(
 BSTATUS Ext2Unlink(
 	PFILE_OBJECT DirectoryObject,
 	const char* SearchName,
-	uint64_t SearchInodeNumber,
+	PFCB SearchFcbForFileId,
 	bool AllowRemoveDirectory
 );
 

@@ -741,7 +741,7 @@ TryAgain:
 BSTATUS Ext2Unlink(
 	PFILE_OBJECT DirectoryObject,
 	const char* SearchName,
-	uint64_t SearchInodeNumber,
+	PFCB SearchFcbForFileId,
 	bool AllowRemoveDirectory
 )
 {
@@ -752,9 +752,14 @@ BSTATUS Ext2Unlink(
 	bool HavePreviousDirectoryEntry = false;
 	bool IsGoodOldRev = FileSystem->SuperBlock.Version == 0;
 
-	if (!SearchName && !SearchInodeNumber) {
+	if (!SearchName && !SearchFcbForFileId) {
 		ASSERT(!"Invalid arguments for Ext2Unlink");
 		return STATUS_INVALID_PARAMETER;
+	}
+
+	uint32_t SearchInodeNumber = 0;
+	if (SearchFcbForFileId) {
+		SearchInodeNumber = EXT(SearchFcbForFileId)->InodeNumber;
 	}
 
 	// We have to read the directory to scan it first.
@@ -786,19 +791,16 @@ BSTATUS Ext2Unlink(
 			break;
 		}
 
-		if (SearchInodeNumber != 0 && DirectoryEntry.InodeNumber == SearchInodeNumber)
+		// Note: SearchInodeNumber == 0 && SearchName == NULL is an invalid combination
+		// and filtered out earlier.
+		if ((SearchInodeNumber == 0 || DirectoryEntry.InodeNumber == SearchInodeNumber) &&
+			(SearchName == NULL || strcmp(DirectoryEntry.Name, SearchName) == 0))
 		{
 			// Found the entry.
 			//
 			// NOTE: Find by inode # is only used with directories, so grabbing the entry is
 			// sufficient.  I don't think there is a way to make hard links to directories
 			// on any file system I plan to support.
-			Status = STATUS_SUCCESS;
-			break;
-		}
-
-		if (SearchName && strcmp(DirectoryEntry.Name, SearchName) == 0)
-		{
 			Status = STATUS_SUCCESS;
 			break;
 		}

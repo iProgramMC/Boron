@@ -729,7 +729,7 @@ BSTATUS IoDeviceIoControl(
 
 BSTATUS IoMakeHardLink(
 	PFILE_OBJECT DirectoryObject,
-	PIO_DIRECTORY_ENTRY Name,
+	const char* Name,
 	PFILE_OBJECT ReferencedFileObject
 )
 {
@@ -1608,7 +1608,7 @@ BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 	}
 
 	KPROCESSOR_MODE Mode = KeSetAddressMode(MODE_KERNEL);
-	Status = UnlinkMethod(RootDirectory, FileName, 0, AllowRemoveDirectory);
+	Status = UnlinkMethod(RootDirectory, FileName, NULL, AllowRemoveDirectory);
 	KeSetAddressMode(Mode);
 
 	IoUnlockFcb(Fcb);
@@ -1620,5 +1620,180 @@ BSTATUS OSDeleteFile(POBJECT_ATTRIBUTES ObjectAttributes, uint32_t Flags)
 Fail:
 	ObDereferenceObject(RootDirectory);
 	MmFreePool(DirectoryPathBuffer);
+	return Status;
+}
+
+// TODO: Implement support for overriding this default behavior at the file system level.
+BSTATUS OSMoveFile(POBJECT_ATTRIBUTES SourcePathUser, POBJECT_ATTRIBUTES DestinationPathUser)
+{
+	BSTATUS Status;
+	OBJECT_ATTRIBUTES SourcePath, DestinationPath;
+	IO_PARSE_CONTEXT ParseContext;
+	IO_STATUS_BLOCK IoStatusBlock;
+
+	char *SourceDirectoryPathBuffer = NULL, *DestDirectoryPathBuffer = NULL;
+	const char *SourceDirectoryName, *DestDirectoryName;
+	const char *SourceFileName, *DestFileName;
+
+	Status = IopSplitPathFromObjectAttributes(
+		SourcePathUser,
+		&SourcePath,
+		&SourceDirectoryName,
+		&SourceFileName,
+		&SourceDirectoryPathBuffer
+	);
+
+	if (FAILED(Status)) {
+		DbgPrint("OSMoveFile: Failed to split old path: %s", RtlGetStatusString(Status));
+		return Status;
+	}
+
+	Status = IopSplitPathFromObjectAttributes(
+		DestinationPathUser,
+		&DestinationPath,
+		&DestDirectoryName,
+		&DestFileName,
+		&DestDirectoryPathBuffer
+	);
+
+	if (FAILED(Status)) {
+		DbgPrint("OSMoveFile: Failed to split new path: %s", RtlGetStatusString(Status));
+		MmFreePool(SourceDirectoryPathBuffer);
+		return Status;
+	}
+
+	// OK, now try to open both directories
+	PFILE_OBJECT SourceDirectory, DestinationDirectory;
+	Status = IopOpenDirectory(SourcePath.RootDirectory, SourceDirectoryName, &SourceDirectory);
+	if (FAILED(Status)) {
+		DbgPrint("OSMoveFile: Failed to open source dir: %s", RtlGetStatusString(Status));
+		MmFreePool(SourceDirectoryPathBuffer);
+		MmFreePool(DestDirectoryPathBuffer);
+		return Status;
+	}
+
+	Status = IopOpenDirectory(DestinationPath.RootDirectory, DestDirectoryName, &DestinationDirectory);
+	if (FAILED(Status)) {
+		DbgPrint("OSMoveFile: Failed to open destination dir: %s", RtlGetStatusString(Status));
+		ObDereferenceObject(SourceDirectory);
+		MmFreePool(SourceDirectoryPathBuffer);
+		MmFreePool(DestDirectoryPathBuffer);
+		return Status;
+	}
+
+	PIO_DISPATCH_TABLE DispatchTable;
+	IO_PARSE_DIR_METHOD ParseDir;
+	IO_MAKE_LINK_METHOD MakeHardLink;
+	IO_UNLINK_METHOD Unlink;
+	PFCB TargetFcb;
+	PFCB AcquireFirst, AcquireSecond;
+
+	// If the directories are in different file systems...
+	DispatchTable = SourceDirectory->Fcb->DispatchTable;
+	if (SourceDirectory->Fcb->UniqueFSID != DestinationDirectory->Fcb->UniqueFSID ||
+		SourceDirectory->Fcb->DispatchTable != DestinationDirectory->Fcb->DispatchTable)
+	{
+		Status = STATUS_NOT_SAME_DEVICE;
+		goto Failure;
+	}
+
+	ParseDir = DispatchTable->ParseDir;
+	MakeHardLink = DispatchTable->MakeHardLink;
+	Unlink = DispatchTable->Unlink;
+
+	if (!ParseDir || !MakeHardLink || !Unlink)
+	{
+		DbgPrint("OSMoveFile: The filesystem doesn't support ParseDir, MakeHardLink or Unlink.");
+		Status = STATUS_UNSUPPORTED_FUNCTION;
+		goto Failure;
+	}
+
+	// OK, both directories have been opened.  Now, we create the target FCB.
+	// TODO: Add a flag that says "Open any type, but don't resolve symbolic links."
+	ParseContext.AllocationSize = 0;
+	ParseContext.TargetName = NULL;
+	ParseContext.FileAttributes = 0;
+	ParseContext.CreateOptions = IO_FILE_ANY_TYPE;
+	ParseContext.CreateDisposition = IO_OPEN;
+	ParseContext.ResultCode = IO_FILE_NO_ACTION_TAKEN;
+
+	// Define a globally-valid locking order to prevent deadlock.
+	AcquireFirst = SourceDirectory->Fcb;
+	AcquireSecond = DestinationDirectory->Fcb;
+
+	if ((uintptr_t) AcquireFirst > (uintptr_t) AcquireSecond) {
+		AcquireFirst = DestinationDirectory->Fcb;
+		AcquireSecond = SourceDirectory->Fcb;
+	}
+
+	IoLockFcbExclusive(AcquireFirst);
+	IoLockFcbExclusive(AcquireSecond);
+
+	// This is the actual rename operation.
+	//
+	// STEP 1: Find the source file name.
+	Status = ParseDir(
+		&IoStatusBlock,
+		SourceDirectory,
+		SourceFileName,
+		0,
+		&ParseContext
+	);
+
+	if (FAILED(Status)) {
+		DbgPrint("OSMoveFile: ParseDir(%s) failed: %s", SourceFileName, RtlGetStatusString(Status));
+		goto FailureUnlock;
+	}
+
+	TargetFcb = IoStatusBlock.ParseDir.FoundFcb;
+
+	if (TargetFcb == NULL || TargetFcb->UniqueFSID != SourceDirectory->Fcb->UniqueFSID) {
+		DbgPrint("OSMoveFile: TODO: Somehow, we got an FCB that doesn't belong to this file system");
+		Status = STATUS_NOT_SAME_DEVICE;
+		goto FailureDereference;
+	}
+
+	// STEP 2:  Create a link with the new name.
+	//
+	// TODO: On FAT, MakeLink will be unsupported by default, because cluster chains don't have
+	// reference counts.  Look into enabling double-references temporarily.
+	Status = MakeHardLink(
+		DestinationDirectory->Fcb,
+		DestFileName,
+		TargetFcb
+	);
+
+	if (FAILED(Status)) {
+		DbgPrint("OSMoveFile: MakeLink(%s) failed: %s", DestFileName, RtlGetStatusString(Status));
+		goto FailureDereference;
+	}
+
+	// STEP 3:  Delete the old link.
+	Status = Unlink(
+		SourceDirectory,
+		SourceFileName,
+		TargetFcb,
+		false   // AllowRemoveDirectory
+	);
+
+	if (FAILED(Status))
+	{
+		DbgPrint("OSMoveFile: Unlink(%s) failed: %s", SourceFileName, RtlGetStatusString(Status));
+
+		// TODO: Unlink the newly-created link if this failed without modifying the source directory.
+	}
+
+FailureDereference:
+	IoDereferenceFcb(TargetFcb);
+
+FailureUnlock:
+	IoUnlockFcb(AcquireFirst);
+	IoUnlockFcb(AcquireSecond);
+
+Failure:
+	ObDereferenceObject(SourceDirectory);
+	ObDereferenceObject(DestinationDirectory);
+	MmFreePool(SourceDirectoryPathBuffer);
+	MmFreePool(DestDirectoryPathBuffer);
 	return Status;
 }

@@ -632,14 +632,14 @@ BSTATUS TmpRemoveDir(PFCB Fcb);
 BSTATUS TmpUnlink(
 	PFILE_OBJECT DirectoryObject,
 	const char* Name,
-	uint64_t InodeNumber,
+	PFCB FcbForFileId,
 	bool AllowRemoveDirectory
 )
 {
 	PFCB ContainingFcb = DirectoryObject->Fcb;
 	PTMPFS_EXT Ext = EXT(ContainingFcb);
 
-	if (!Name && !InodeNumber) {
+	if (!Name && !FcbForFileId) {
 		ASSERT(!"Invalid parameters for TmpUnlink.");
 		return STATUS_INVALID_PARAMETER;
 	}
@@ -661,7 +661,7 @@ BSTATUS TmpUnlink(
 		PTMPFS_DIR_ENTRY DirEntry = CONTAINING_RECORD(ListEntry, TMPFS_DIR_ENTRY, ListEntry);
 
 		if ((Name && strcmp(DirEntry->Name, Name) == 0) ||
-			(InodeNumber != 0 && EXT(DirEntry->Fcb)->InodeNumber == InodeNumber))
+			(FcbForFileId && EXT(DirEntry->Fcb)->InodeNumber == EXT(FcbForFileId)->InodeNumber))
 		{
 			Target = DirEntry;
 			break;
@@ -789,7 +789,7 @@ BSTATUS TmpRemoveDir(PFCB Fcb)
 	return STATUS_SUCCESS;
 }
 
-BSTATUS TmpMakeHardLink(PFCB Fcb, PIO_DIRECTORY_ENTRY NewName, PFCB DestFcb)
+BSTATUS TmpMakeHardLink(PFCB Fcb, const char* NewName, PFCB DestFcb)
 {
 	if (DestFcb->FileType == FILE_TYPE_DIRECTORY)
 		return STATUS_IS_A_DIRECTORY;
@@ -814,7 +814,14 @@ BSTATUS TmpMakeHardLink(PFCB Fcb, PIO_DIRECTORY_ENTRY NewName, PFCB DestFcb)
 	TmpReferenceFcb(DirEntry->ParentFcb);
 	TmpReferenceFcb(DirEntry->Fcb);
 
-	memcpy(DirEntry->Name, NewName->Name, IO_MAX_NAME);
+	size_t Size = strlen(NewName);
+	if (Size > IO_MAX_NAME - 1)
+		Size = IO_MAX_NAME - 1;
+
+	memset(DirEntry->Name, 0, IO_MAX_NAME);
+	memcpy(DirEntry->Name, NewName, Size);
+	DirEntry->Name[Size] = 0;
+
 	InsertTailList(&Ext->ChildrenListHead, &DirEntry->ListEntry);
 
 	TmpAddLink(DestFcb);

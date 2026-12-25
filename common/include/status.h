@@ -84,6 +84,7 @@ enum
 	STATUS_OUT_OF_FILE_BOUNDS,  // The specified offset is located outside of this file's boundaries.
 	STATUS_NOT_A_TERMINAL,      // The specified file is not a terminal
 	STATUS_WRITE_PROTECTED,     // Write protected media
+	STATUS_NOT_SAME_DEVICE,     // The specified rename operation cannot be performed across different volumes.
 
 	// Memory manager error codes
 	STATUS_INSUFFICIENT_VA_SPACE, // Insufficient virtual address space
