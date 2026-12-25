@@ -33,7 +33,7 @@ IO_DISPATCH_TABLE Ext2DispatchTable =
 	.ReadDir = Ext2ReadDir,
 	.ParseDir = Ext2ParseDir,
 	.Resize = Ext2ResizeFile,
-	// TODO: MakeHardLink
+	.MakeHardLink = Ext2MakeHardLink,
 	.Unlink = Ext2Unlink,
 	// TODO: IoControl
 	// TODO: ChangeMode

@@ -244,6 +244,8 @@ BSTATUS Ext2Unlink(
 	bool AllowRemoveDirectory
 );
 
+BSTATUS Ext2MakeHardLink(PFILE_OBJECT DirectoryObject, const char* NewName, PFCB DestinationFile);
+
 uint32_t Ext2GetCurrentTime();
 
 NO_RETURN

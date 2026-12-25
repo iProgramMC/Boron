@@ -365,6 +365,7 @@ BSTATUS Ext2CreateLink(
 	else
 	{
 		Ext2ReferenceInode(NewFcb);
+		FileType = NewFcb->FileType;
 	}
 
 	memset(&NewDirEnt, 0, sizeof NewDirEnt);
@@ -1050,4 +1051,25 @@ BSTATUS Ext2Unlink(
 
 	Ext2DereferenceInode(InodeToRemove);
 	return STATUS_SUCCESS;
+}
+
+// Like Ext2CreateLink, but just the part that gets exposed as a dispatch routine.
+BSTATUS Ext2MakeHardLink(PFILE_OBJECT DirectoryObject, const char* NewName, PFCB DestinationFile)
+{
+	if (!DestinationFile)
+	{
+		// Use ParseDir with IO_CREATE in its parse context!
+		DbgPrint("Ext2MakeHardLink: DestinationFile is NULL");
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	// Note: FileType and AllocationSize are ignored.  They're only relevant when the inode
+	// wasn't already provided (DestinationFile == NULL)
+	return Ext2CreateLink(
+		DirectoryObject,
+		&DestinationFile,
+		NewName,
+		0,   // FileType
+		0    // AllocationSize
+	);
 }
