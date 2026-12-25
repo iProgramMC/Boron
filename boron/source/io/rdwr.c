@@ -740,7 +740,7 @@ BSTATUS IoMakeHardLink(
 		return STATUS_UNSUPPORTED_FUNCTION;
 
 	KPROCESSOR_MODE Mode = KeSetAddressMode(MODE_KERNEL);
-	BSTATUS Status = MakeHardLink(Fcb, Name, ReferencedFileObject->Fcb);
+	BSTATUS Status = MakeHardLink(DirectoryObject, Name, ReferencedFileObject->Fcb);
 	KeSetAddressMode(Mode);
 	return Status;
 }
@@ -1758,7 +1758,7 @@ BSTATUS OSMoveFile(POBJECT_ATTRIBUTES SourcePathUser, POBJECT_ATTRIBUTES Destina
 	// TODO: On FAT, MakeLink will be unsupported by default, because cluster chains don't have
 	// reference counts.  Look into enabling double-references temporarily.
 	Status = MakeHardLink(
-		DestinationDirectory->Fcb,
+		DestinationDirectory,
 		DestFileName,
 		TargetFcb
 	);

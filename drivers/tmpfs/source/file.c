@@ -789,8 +789,9 @@ BSTATUS TmpRemoveDir(PFCB Fcb)
 	return STATUS_SUCCESS;
 }
 
-BSTATUS TmpMakeHardLink(PFCB Fcb, const char* NewName, PFCB DestFcb)
+BSTATUS TmpMakeHardLink(PFILE_OBJECT DirectoryObject, const char* NewName, PFCB DestFcb)
 {
+	PFCB Fcb = DirectoryObject->Fcb;
 	if (DestFcb->FileType == FILE_TYPE_DIRECTORY)
 		return STATUS_IS_A_DIRECTORY;
 

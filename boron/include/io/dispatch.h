@@ -134,7 +134,7 @@ typedef BSTATUS(*IO_CLOSE_DIR_METHOD)   (PFCB Fcb);
 typedef BSTATUS(*IO_READ_DIR_METHOD)    (PIO_STATUS_BLOCK Iosb, PFILE_OBJECT FileObject, uint64_t Offset, uint64_t Version, PIO_DIRECTORY_ENTRY DirectoryEntry);
 typedef BSTATUS(*IO_PARSE_DIR_METHOD)   (PIO_STATUS_BLOCK Iosb, PFILE_OBJECT FileObject, const char* ParsePath, int ParseLoopCount, PIO_PARSE_CONTEXT ParseContext);
 typedef BSTATUS(*IO_RESIZE_METHOD)      (PFCB Fcb, uint64_t NewLength);
-typedef BSTATUS(*IO_MAKE_LINK_METHOD)   (PFCB Fcb, const char* NewName, PFCB DestinationFile);
+typedef BSTATUS(*IO_MAKE_LINK_METHOD)   (PFILE_OBJECT DirectoryObject, const char* NewName, PFCB DestinationFile);
 typedef BSTATUS(*IO_UNLINK_METHOD)      (PFILE_OBJECT DirectoryObject, const char* Name, PFCB FcbForFileId, bool AllowRemoveDirectory);
 typedef BSTATUS(*IO_IO_CONTROL_METHOD)  (PFCB Fcb, int IoControlCode, const void* InBuffer, size_t InBufferSize, void* OutBuffer, size_t OutBufferSize);
 typedef BSTATUS(*IO_CHANGE_MODE_METHOD) (PFCB Fcb, uintptr_t NewMode);
