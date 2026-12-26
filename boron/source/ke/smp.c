@@ -82,6 +82,9 @@ void KiCPUBootstrap(PLOADER_AP LoaderAp)
 
 	if (Prcb->IsBootstrap)
 	{
+		// Query the current time now.
+		KeSetCurrentTime(HalQueryRealTimeClock(), false);
+
 		void* Stack = MmAllocateKernelStack();
 		if (!Stack)
 			KeCrash("Could not allocate kernel stack for executive init.");
@@ -258,9 +261,6 @@ void KeInitSMP()
 		// Launch the CPU! We won't actually go there immediately if we are the bootstrap processor.
 		KeJumpstartAp(i);
 	}
-
-	// Query the current time now.
-	KeSetCurrentTime(HalQueryRealTimeClock(), false);
 
 	KiCPUBootstrap(BspAp);
 }
