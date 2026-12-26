@@ -4,11 +4,11 @@
 
 Module name:
 	hal/hal.c
-	
+
 Abstract:
 	This module contains the implementation of
 	the HAL dispatch functions.
-	
+
 Author:
 	iProgramInCpp - 26 October 2023
 ***/
@@ -69,7 +69,7 @@ void HalDisplayString(const char* Message)
 	#endif
 		return;
 	}
-	
+
 	HalpVftable.DisplayString(Message);
 }
 
@@ -92,7 +92,7 @@ uint64_t HalGetTickCount()
 {
 #ifdef TICK_DEBUG
 	static uint64_t LastTickCount = 0;
-	
+
 	bool Restore = KeDisableInterrupts();
 #endif
 
@@ -107,11 +107,11 @@ uint64_t HalGetTickCount()
 			TickCount
 		);
 	}
-	
+
 	LastTickCount = TickCount;
 	KeRestoreInterrupts(Restore);
 #endif
-	
+
 	return TickCount;
 }
 
@@ -134,7 +134,7 @@ NO_RETURN void HalProcessorCrashed()
 PKREGISTERS KiHandleCrashIpi(PKREGISTERS Regs)
 {
 	DISABLE_INTERRUPTS();
-	
+
 	HalProcessorCrashed();
 	KeStopCurrentCPU();
 	return Regs;
@@ -156,6 +156,28 @@ void HalPerformPoweroff(bool Reboot)
 			Reboot ? " (User requested a reboot)" : ""
 		);
 	}
-	
+
 	HalpVftable.PerformPoweroff(Reboot);
+}
+
+int64_t HalQueryRealTimeClock(void)
+{
+	if (!HalpVftable.QueryRealTimeClock)
+	{
+		DbgPrint("HalQueryRealTimeClock: Not supported, returning default");
+		return 0;
+	}
+
+	return HalpVftable.QueryRealTimeClock();
+}
+
+void HalSetRealTimeClock(int64_t Time)
+{
+	if (!HalpVftable.SetRealTimeClock)
+	{
+		DbgPrint("HalSetRealTimeClock: Not supported, returning default");
+		return;
+	}
+
+	HalpVftable.SetRealTimeClock(Time);
 }
