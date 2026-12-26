@@ -160,6 +160,7 @@ void HalPerformPoweroff(bool Reboot)
 	HalpVftable.PerformPoweroff(Reboot);
 }
 
+// Returns the current time since January 1st, 2000, in SECONDS.
 int64_t HalQueryRealTimeClock(void)
 {
 	if (!HalpVftable.QueryRealTimeClock)
@@ -171,11 +172,12 @@ int64_t HalQueryRealTimeClock(void)
 	return HalpVftable.QueryRealTimeClock();
 }
 
+// Programs the RTC with the current time since January 1st, 2000, in seconds.
 void HalSetRealTimeClock(int64_t Time)
 {
 	if (!HalpVftable.SetRealTimeClock)
 	{
-		DbgPrint("HalSetRealTimeClock: Not supported, returning default");
+		DbgPrint("HalSetRealTimeClock: Not supported");
 		return;
 	}
 

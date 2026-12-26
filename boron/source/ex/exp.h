@@ -4,11 +4,11 @@
 
 Module name:
 	ex/exp.h
-	
+
 Abstract:
 	This header file defines private executive support data,
 	and includes some header files that are usually included.
-	
+
 Author:
 	iProgramInCpp - 10 December 2023
 ***/
@@ -33,6 +33,7 @@ bool ExpCreateTimerType();
 bool ExpCreateThreadType();
 bool ExpCreateProcessType();
 
+void ExStartTimeSyncThread();
 void ExInitBootConfig();
 
 #include <ex/internal.h>

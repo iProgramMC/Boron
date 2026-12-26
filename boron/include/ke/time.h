@@ -16,6 +16,8 @@ Author:
 
 #include <main.h>
 
+#define C_UPDATE_FROM_RTC_KEY ((int64_t) 0x8000000000000000ULL)
+
 void KeSetCurrentTime(int64_t CurrentTime, bool UpdateRTC);
 
 int64_t KeQueryCurrentTime();
