@@ -176,6 +176,7 @@ static void HalSpiRxData(PSPI_INFO Port, volatile void* Buffer, size_t From, siz
 
 int HalTransmitSpi(int Port, const void* Buffer, size_t BufferSize, bool Block, int Unknown)
 {
+	// TODO: Thread Safety
 	if (Port < 0 || Port >= SPI_PORT_COUNT) {
 		DbgPrint("HalTransmitSpi: Invalid port %d", Port);
 		return -1;

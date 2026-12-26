@@ -87,7 +87,7 @@ Author:
 #define TIMER_SPECIAL_BIT_2 0x02000000
 
 #define TIMER_TICKS_PER_SEC 12000000
-#define IRQS_PER_SEC 10
+#define IRQS_PER_SEC 10 // TODO: why 10?
 
 void HalInitTimer();
 

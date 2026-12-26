@@ -31,6 +31,7 @@ Author:
 #include "crash.h"
 #include "chipid.h"
 #include "spi.h"
+#include "i2c.h"
 
 void HalEndOfInterrupt(int InterruptNumber);
 void HalRequestIpi(uint32_t LapicId, uint32_t Flags, int Vector);
@@ -57,6 +58,7 @@ HAL_API void HalInitSystemMP()
 	HalInitTimer();
 	HalInitGpio();
 	HalInitSpi();
+	HalInitI2C();
 }
 
 static const HAL_VFTABLE HalpVfTable =
