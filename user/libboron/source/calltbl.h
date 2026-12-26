@@ -67,6 +67,8 @@ CALL 60, 4, OSWriteVirtualMemory
 CALL 61, 2, OSDeleteFile
 CALL 62, 2, OSMoveFile
 CALL 63, 2, OSCreateLink
+CALL 64, 1, OSQueryTimeOfDay
+CALL 65, 1, OSSetTimeOfDay
 
 // The following system calls use at least one 64-bit parameter.
 // On 32-bit, 64-bit arguments typically get passed as high/low pairs of 32-bit arguments.

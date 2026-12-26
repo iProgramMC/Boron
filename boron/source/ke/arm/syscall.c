@@ -127,6 +127,8 @@ const void* const KiSystemServiceTable[] =
 	OSDeleteFile,
 	OSMoveFile,
 	OSCreateLink,
+	OSQueryTimeOfDay,
+	OSSetTimeOfDay,
 };
 
 #define KI_SYSCALL_COUNT ARRAY_COUNT(KiSystemServiceTable)

@@ -20,3 +20,7 @@ BSTATUS OSGetTickFrequency(uint64_t* TickFrequency);
 BSTATUS OSGetVersionNumber(int* VersionNumber);
 
 BSTATUS OSOutputDebugString(const char* String, size_t StringLength);
+
+BSTATUS OSQueryTimeOfDay(int64_t* OutTimeOfDay);
+
+BSTATUS OSSetTimeOfDay(int64_t* InTimeOfDay);

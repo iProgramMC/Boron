@@ -30,6 +30,8 @@ uint64_t HalGetTickFrequency();
 uint64_t HalGetIntTimerDeltaTicks();
 void HalBeginShutdown();
 void HalPerformPoweroff(bool Reboot) NO_RETURN;
+int64_t HalQueryRealTimeClock(void);
+void HalSetRealTimeClock(int64_t Time);
 
 #ifdef TARGET_AMD64
 #include <hal/amd64hal.h>

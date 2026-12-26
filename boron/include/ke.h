@@ -36,3 +36,4 @@ Author:
 #include <ke/crash.h>
 #include <ke/lpb.h>
 #include <ke/services.h>
+#include <ke/time.h>

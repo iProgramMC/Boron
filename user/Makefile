@@ -19,6 +19,7 @@ APPS := \
 	sync \
 	mv \
 	mklink \
+	date \
 	VideoTerminal \
 	TestHarness \
 	MinimalShell \

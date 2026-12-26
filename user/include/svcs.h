@@ -158,6 +158,8 @@ BSTATUS OSQuerySystemInformation(
 	size_t* SizeOfReturnedDataOut
 );
 
+BSTATUS OSQueryTimeOfDay(int64_t* OutTimeOfDay);
+
 BSTATUS OSQueryVirtualMemoryInformation(
 	HANDLE ProcessHandle,
 	PVIRTUAL_MEMORY_INFORMATION OutInformation,
@@ -191,6 +193,8 @@ BSTATUS OSSetLengthFile(HANDLE Handle, uint64_t* OldLength, uint64_t NewLength);
 BSTATUS OSSetPebProcess(HANDLE ProcessHandle, void* PebPtr);
 
 BSTATUS OSSetSuspendedThread(HANDLE ThreadHandle, bool IsSuspended);
+
+BSTATUS OSSetTimeOfDay(int64_t* InTimeOfDay);
 
 BSTATUS OSShutDownSystem(void);
 

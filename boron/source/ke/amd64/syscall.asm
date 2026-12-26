@@ -60,6 +60,7 @@ extern OSPulseEvent
 extern OSQueryEvent
 extern OSQueryMutex
 extern OSQuerySystemInformation
+extern OSQueryTimeOfDay
 extern OSQueryVirtualMemoryInformation
 extern OSReadDirectoryEntries
 extern OSReadFile
@@ -75,6 +76,7 @@ extern OSSetImageNameProcess
 extern OSSetLengthFile
 extern OSSetPebProcess
 extern OSSetSuspendedThread
+extern OSSetTimeOfDay
 extern OSShutDownSystem
 extern OSSleep
 extern OSTerminateThread
@@ -151,6 +153,8 @@ KiSystemServiceTable:
 	dq OSDeleteFile
 	dq OSMoveFile
 	dq OSCreateLink
+	dq OSQueryTimeOfDay
+	dq OSSetTimeOfDay
 KiSystemServiceTableEnd:
 	nop
 
