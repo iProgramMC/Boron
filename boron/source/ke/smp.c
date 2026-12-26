@@ -259,5 +259,8 @@ void KeInitSMP()
 		KeJumpstartAp(i);
 	}
 
+	// Query the current time now.
+	KeSetCurrentTime(HalQueryRealTimeClock(), false);
+
 	KiCPUBootstrap(BspAp);
 }
