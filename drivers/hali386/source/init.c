@@ -4,11 +4,11 @@
 
 Module name:
 	ha/init.c
-	
+
 Abstract:
 	This module contains the two initialization functions
 	(UP-init and MP-init)
-	
+
 Author:
 	iProgramInCpp - 16 October 2025
 ***/
@@ -31,6 +31,8 @@ static const HAL_VFTABLE HalpVfTable =
 	.GetTickCount = HalGetTickCount,
 	.GetTickFrequency = HalGetTickFrequency,
 	.GetIntTimerDeltaTicks = HalGetIntTimerDeltaTicks,
+	.QueryRealTimeClock = HalQueryRealTimeClock,
+	.SetRealTimeClock = HalSetRealTimeClock,
 	.PicRegisterInterrupt = HalPicRegisterInterrupt,
 	.PicDeregisterInterrupt = HalPicDeregisterInterrupt,
 	.PciEnumerate = HalPciEnumerate,
@@ -61,10 +63,10 @@ HAL_API void HalInitSystemMP()
 BSTATUS DriverEntry(UNUSED PDRIVER_OBJECT Object)
 {
 	// Note! The HAL's driver object is kind of useless, it doesn't do anything actually.
-	
+
 	// Hook the HAL's functions.
 	HalSetVftable(&HalpVfTable);
-	
+
 	// And return, that's all we need.
 	return STATUS_SUCCESS;
 }

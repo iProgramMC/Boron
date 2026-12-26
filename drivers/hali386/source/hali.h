@@ -55,5 +55,7 @@ HAL_API void HalRegisterInterrupt(uint8_t Vector, KIPL Ipl);
 
 HAL_API void HalDeregisterInterrupt(uint8_t Vector, KIPL Ipl);
 
+// ====== Real Time Clock ======
+int64_t HalQueryRealTimeClock();
 
-
+void HalSetRealTimeClock(int64_t Time);
