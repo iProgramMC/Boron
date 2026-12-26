@@ -4,10 +4,10 @@
 
 Module name:
 	ke/version.c
-	
+
 Abstract:
 	This module implements time related system services.
-	
+
 Author:
 	iProgramInCpp - 6 October 2025
 ***/
