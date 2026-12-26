@@ -303,6 +303,9 @@ BSTATUS ReadEntireFile(const char* Path, void** OutBuffer, size_t* OutSize, uint
 NO_RETURN
 static void MtMultitouchThread(UNUSED void* Context)
 {
+	LogMsg("Wait 15 seconds for multitouch initialization ...");
+	OSSleep(15 * 1000);
+
 	// TODO: wait for file systems to be mounted, first.
 	OSSleep(100);
 
