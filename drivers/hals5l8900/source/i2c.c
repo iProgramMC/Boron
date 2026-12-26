@@ -332,7 +332,7 @@ BSTATUS HalI2cReadWrite(PI2C_PORT Port)
 	return Port->ErrorCode;
 }
 
-BSTATUS HalI2cReceive(int Bus, int I2cAddress, const uint8_t* Registers, size_t RegisterCount, void* Buffer, size_t BufferLength)
+BSTATUS HalI2CReceive(int Bus, int I2cAddress, const uint8_t* Registers, size_t RegisterCount, void* Buffer, size_t BufferLength)
 {
 	if (Bus < 0 || Bus >= I2C_PORT_COUNT || I2cAddress > 0xFF || I2cAddress < 0) {
 		DbgPrint("HalI2CReceive: Invalid parameters");
@@ -356,7 +356,7 @@ BSTATUS HalI2cReceive(int Bus, int I2cAddress, const uint8_t* Registers, size_t 
 	return Status;
 }
 
-BSTATUS HalI2cSend(int Bus, int I2cAddress, const void* Buffer, int BufferLength)
+BSTATUS HalI2CSend(int Bus, int I2cAddress, const void* Buffer, int BufferLength)
 {
 	if (Bus < 0 || Bus >= I2C_PORT_COUNT || I2cAddress > 0xFF || I2cAddress < 0) {
 		DbgPrint("HalI2CSend: Invalid parameters");

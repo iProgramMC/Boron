@@ -32,6 +32,7 @@ Author:
 #include "chipid.h"
 #include "spi.h"
 #include "i2c.h"
+#include "pmu.h"
 
 void HalEndOfInterrupt(int InterruptNumber);
 void HalRequestIpi(uint32_t LapicId, uint32_t Flags, int Vector);
@@ -59,6 +60,7 @@ HAL_API void HalInitSystemMP()
 	HalInitGpio();
 	HalInitSpi();
 	HalInitI2C();
+	HalInitPmu();
 }
 
 static const HAL_VFTABLE HalpVfTable =
@@ -76,6 +78,7 @@ static const HAL_VFTABLE HalpVfTable =
 	.GetTickCount = HalGetTickCount,
 	.GetTickFrequency = HalGetTickFrequency,
 	.GetIntTimerDeltaTicks = HalGetIntTimerDeltaTicks,
+	.QueryRealTimeClock = HalQueryRealTimeClock,
 	.GetMaximumInterruptCount = HalGetMaximumInterruptCount,
 	.OnUpdateIpl = HalOnUpdateIpl,
 	.VicRegisterInterrupt = HalVicRegisterInterrupt,

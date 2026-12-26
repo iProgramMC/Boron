@@ -115,6 +115,6 @@ I2C_PORT, *PI2C_PORT;
 
 void HalInitI2C();
 
-BSTATUS HalI2cReceive(int Bus, int I2cAddress, const uint8_t* Registers, size_t RegisterCount, void* Buffer, size_t BufferLength);
+BSTATUS HalI2CReceive(int Bus, int I2cAddress, const uint8_t* Registers, size_t RegisterCount, void* Buffer, size_t BufferLength);
 
-BSTATUS HalI2cSend(int Bus, int I2cAddress, const void* Buffer, int BufferLength);
+BSTATUS HalI2CSend(int Bus, int I2cAddress, const void* Buffer, int BufferLength);
