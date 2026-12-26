@@ -36,6 +36,8 @@ uint64_t HalGetTickFrequency();
 uint64_t HalGetIntTimerDeltaTicks();
 void HalBeginShutdown();
 void HalPerformPoweroff(bool Reboot);
+int64_t HalQueryRealTimeClock();
+void HalSetRealTimeClock(int64_t Time);
 
 static const HAL_VFTABLE HalpVfTable =
 {
@@ -54,6 +56,8 @@ static const HAL_VFTABLE HalpVfTable =
 	.GetIntTimerDeltaTicks = HalGetIntTimerDeltaTicks,
 	.BeginShutdown = HalBeginShutdown,
 	.PerformPoweroff = HalPerformPoweroff,
+	.QueryRealTimeClock = HalQueryRealTimeClock,
+	.SetRealTimeClock = HalSetRealTimeClock,
 	.IoApicSetIrqRedirect = HalIoApicSetIrqRedirect,
 	.PciEnumerate = HalPciEnumerate,
 	.PciConfigReadDword = HalPciConfigReadDword,
