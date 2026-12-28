@@ -249,7 +249,7 @@ BSTATUS IopPushMessage(
 			KeSetEvent(&MessageQueue->ReaderEvent, READERS_INCREMENT);
 
 			if (NoBlocking) {
-				DbgPrint("IoPushMessage: Non-blocking I/O requested, and buffer is full, so return immediately");
+				//DbgPrint("IoPushMessage: Non-blocking I/O requested, and buffer is full, so return immediately");
 				ExReleaseFastMutex(&MessageQueue->Mutex);
 				Status = STATUS_BLOCKING_OPERATION;
 				break;
@@ -379,7 +379,7 @@ BSTATUS IopPopMessage(
 			KeSetEvent(&MessageQueue->WriterEvent, WRITERS_INCREMENT);
 
 			if (NoBlocking) {
-				DbgPrint("IoPopMessage: Non-blocking I/O requested, and buffer is empty, so return immediately");
+				//DbgPrint("IoPopMessage: Non-blocking I/O requested, and buffer is empty, so return immediately");
 				ExReleaseFastMutex(&MessageQueue->Mutex);
 				Status = STATUS_BLOCKING_OPERATION;
 				break;

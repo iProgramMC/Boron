@@ -14,6 +14,30 @@ Author:
 ***/
 #include "ttyi.h"
 
+#define TERMINAL_H2S_MQUEUE_FLAGS_COOKED (IO_MQ_TRUNCATE_PARTIAL_READS \
+	| IO_MQ_STOP_ON_EMPTY_MESSAGES \
+	| IO_MQ_SEGMENT_MESSAGES)
+
+// In raw mode, the host to session pipe is mostly a dumb stream with
+// optional conversions.
+#define TERMINAL_H2S_MQUEUE_FLAGS_RAW  IO_MQ_STREAM
+
+// The session to host pipe is mostly a dumb stream with optional
+// conversions.
+#define TERMINAL_S2H_MQUEUE_FLAGS      IO_MQ_STREAM
+
+// 8 KB for that the whole message queue can hold at once.
+#define TERMINAL_BYTE_CAPACITY         8192
+
+// This many bytes should be free to start waking up writers.
+#define TERMINAL_BYTES_FOR_WAKEUP      256
+
+// A maximum of 1024 messages (write calls) can be stored.
+#define TERMINAL_MAX_MESSAGE_COUNT     1024
+
+// 4 KB for the maximum length of a message.
+#define TERMINAL_MAX_MESSAGE_LENGTH    4096
+
 //
 // The pseudo-terminal subsystem will be implemented using three
 // objects:
@@ -68,6 +92,8 @@ void TtyDeleteTerminal(void* ObjectV)
 	// file object
 	PTERMINAL Terminal = ObjectV;
 
+	ObDereferenceObject(Terminal->HostToSessionMessageQueue);
+	ObDereferenceObject(Terminal->SessionToHostMessageQueue);
 	ObDereferenceObject(Terminal->HostToSessionPipe);
 	ObDereferenceObject(Terminal->SessionToHostPipe);
 	IoFreeFcb(Terminal->HostFcb);
@@ -82,13 +108,58 @@ BSTATUS TtyInitializeTerminal(void* TerminalV, void* Context)
 	PTERMINAL Terminal = TerminalV;
 	PTERMINAL_INIT_CONTEXT InitContext = Context;
 
-	Status = IoCreatePipeObject(&Terminal->HostToSessionPipe, &Terminal->HostToSessionPipeFcb, NULL, InitContext->BufferSize);
-	if (FAILED(Status))
-		return Status;
+	Status = IoCreateMessageQueue(
+		&Terminal->HostToSessionMessageQueue,
+		TERMINAL_H2S_MQUEUE_FLAGS_COOKED,
+		FILE_TYPE_CHARACTER_DEVICE,
+		TERMINAL_BYTE_CAPACITY,
+		TERMINAL_BYTES_FOR_WAKEUP,
+		TERMINAL_MAX_MESSAGE_COUNT,
+		TERMINAL_MAX_MESSAGE_LENGTH
+	);
 
-	Status = IoCreatePipeObject(&Terminal->SessionToHostPipe, &Terminal->SessionToHostPipeFcb, NULL, InitContext->BufferSize);
+	if (FAILED(Status)) {
+		return Status;
+	}
+
+	Status = IoCreateMessageQueue(
+		&Terminal->SessionToHostMessageQueue,
+		TERMINAL_S2H_MQUEUE_FLAGS,
+		FILE_TYPE_CHARACTER_DEVICE,
+		TERMINAL_BYTE_CAPACITY,
+		TERMINAL_BYTES_FOR_WAKEUP,
+		TERMINAL_MAX_MESSAGE_COUNT,
+		TERMINAL_MAX_MESSAGE_LENGTH
+	);
+
 	if (FAILED(Status))
-		goto Fail1;
+	{
+		ObDereferenceObject(Terminal->HostToSessionMessageQueue);
+		Terminal->HostToSessionMessageQueue = NULL;
+		return Status;
+	}
+
+	Status = IoCreateFileObject(
+		Terminal->HostToSessionMessageQueue->Fcb,
+		&Terminal->HostToSessionPipe,
+		IO_FILE_SEQUENTIAL_ONLY | IO_FILE_DISABLE_BUFFERING
+	);
+
+	if (FAILED(Status)) {
+		goto Fail0;
+	}
+
+	Status = IoCreateFileObject(
+		Terminal->SessionToHostMessageQueue->Fcb,
+		&Terminal->SessionToHostPipe,
+		IO_FILE_SEQUENTIAL_ONLY | IO_FILE_DISABLE_BUFFERING
+	);
+
+	if (FAILED(Status)) {
+		ObDereferenceObject(Terminal->HostToSessionPipe);
+		Terminal->HostToSessionPipe = NULL;
+		goto Fail0;
+	}
 
 	Terminal->HostFcb = IoAllocateFcb(Terminal, &TtyHostDispatch, sizeof(TERMINAL_HOST), false);
 	if (!Terminal->HostFcb)
@@ -157,10 +228,15 @@ Fail3:
 	IoFreeFcb(Terminal->HostFcb);
 Fail2:
 	ObDereferenceObject(Terminal->SessionToHostPipe);
-	IoFreeFcb(Terminal->HostToSessionPipeFcb);
-Fail1:
+	Terminal->SessionToHostPipe = NULL;
 	ObDereferenceObject(Terminal->HostToSessionPipe);
-	IoFreeFcb(Terminal->SessionToHostPipeFcb);
+	Terminal->HostToSessionPipe = NULL;
+Fail0:
+	ObDereferenceObject(Terminal->HostToSessionMessageQueue);
+	Terminal->HostToSessionMessageQueue = NULL;
+	Terminal->SessionToHostMessageQueue = NULL;
+	ObDereferenceObject(Terminal->SessionToHostMessageQueue);
+
 	return Status;
 }
 

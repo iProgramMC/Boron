@@ -341,7 +341,7 @@ static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character)
 		DbgPrint("TTY: Suspend pressed!");
 		return STATUS_SUCCESS;
 	}
-
+/*
 	if (Character == '\r' ||
 		Character == '\n' ||
 		Character == Terminal->State.Chars.EndOfLine ||
@@ -356,7 +356,7 @@ static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character)
 		TtyWriteCharacter(Terminal, Character);
 		return Status;
 	}
-
+*/
 	if (Character == Terminal->State.Chars.EndOfFile)
 	{
 		// The end of file character is not added to the buffer.
@@ -379,8 +379,22 @@ static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character)
 
 	Terminal->LineState.LineBuffer[Terminal->LineState.LineBufferPosition] = Character;
 	Terminal->LineState.LineBufferLength++;
+
+	// Check for the return keycode NOW, because otherwise we'll get an ugly ^J instead.
+	if (Character == '\r' ||
+		Character == '\n' ||
+		Character == Terminal->State.Chars.EndOfLine ||
+		Character == Terminal->State.Chars.EndOfLine2)
+	{
+		if (Terminal->State.Local.Echo)
+			TtyWriteCharacterToTempBuffer(Terminal, Character, false);
+
+		return TtyFlushLineBuffer(Terminal);
+	}
+
 	TtyWriteCurrentLineFromPosition(Terminal, Terminal->LineState.LineBufferPosition);
 	Terminal->LineState.LineBufferPosition++;
+
 	return STATUS_SUCCESS;
 }
 

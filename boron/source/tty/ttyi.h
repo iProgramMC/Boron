@@ -31,10 +31,10 @@ extern IO_DISPATCH_TABLE TtyHostDispatch, TtySessionDispatch;
 
 typedef struct
 {
+	PIO_MESSAGE_QUEUE HostToSessionMessageQueue;
+	PIO_MESSAGE_QUEUE SessionToHostMessageQueue;
 	PFILE_OBJECT HostToSessionPipe;
 	PFILE_OBJECT SessionToHostPipe;
-	PFCB HostToSessionPipeFcb;
-	PFCB SessionToHostPipeFcb;
 
 	PFCB HostFcb;
 	PFCB SessionFcb;

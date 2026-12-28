@@ -20,7 +20,10 @@ Author:
 // allowed.  This set of behaviors makes the message queue object behave like a FIFO pipe.
 //
 // The default behavior is discrete packet-based communication.
-#define IO_MQ_STREAM (IO_MQ_MULTI_MESSAGE_READ | IO_MQ_TRUNCATE_PARTIAL_READS | IO_MQ_SEGMENT_MESSAGES)
+#define IO_MQ_STREAM (IO_MQ_MULTI_MESSAGE_READ \
+	| IO_MQ_TRUNCATE_PARTIAL_READS \
+	| IO_MQ_SEGMENT_MESSAGES \
+	| IO_MQ_BLOCK_ONLY_ON_FIRST_READ)
 
 // Allow multiple messages to be read through a single I/O read call.
 #define IO_MQ_MULTI_MESSAGE_READ  (1 << 0)
