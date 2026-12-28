@@ -106,7 +106,10 @@ BSTATUS TtyInitializeTerminal(void* TerminalV, void* Context)
 {
 	BSTATUS Status;
 	PTERMINAL Terminal = TerminalV;
+
+	// TODO: get rid of the BufferSize parameter.
 	PTERMINAL_INIT_CONTEXT InitContext = Context;
+	(void) InitContext;
 
 	Status = IoCreateMessageQueue(
 		&Terminal->HostToSessionMessageQueue,
