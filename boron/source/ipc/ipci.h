@@ -23,4 +23,5 @@ BSTATUS IpcPopMessage(
 	int TimeoutMS
 );
 
-BSTATUS IpcCreateMessageQueue(PIPC_PORT_MESSAGE_QUEUE* OutMessageQueue);
+// NOTE: Nothing to do with the I/O message queue.  Maybe I should rename that one.
+void IpcInitializeMessageQueue(PIPC_PORT_MESSAGE_QUEUE MessageQueue);

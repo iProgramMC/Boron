@@ -30,8 +30,10 @@ Author:
 
 enum
 {
-	PORT_CONNECTION,
-	PORT_COMMUNICATION,
+	PORT_SERVER_CONNECTION,
+	PORT_UNCONNECTED_COMMUNICATION,
+	PORT_SERVER_COMMUNICATION,
+	PORT_CLIENT_COMMUNICATION,
 };
 
 enum
@@ -140,7 +142,6 @@ typedef struct
 	LIST_ENTRY MessageList;
 	KSEMAPHORE Semaphore;
 	uint32_t NextMessageId;
-	size_t MaxMessageLength;
 }
 IPC_PORT_MESSAGE_QUEUE, *PIPC_PORT_MESSAGE_QUEUE;
 
@@ -149,12 +150,14 @@ typedef struct tag_IPC_PORT_OBJECT IPC_PORT_OBJECT, *PIPC_PORT_OBJECT;
 struct tag_IPC_PORT_OBJECT
 {
 	int Type;
-	uint32_t Flags;
-	PIPC_PORT_MESSAGE_QUEUE ConnectionQueue;
-	PIPC_PORT_MESSAGE_QUEUE RequestQueue;
 	PIPC_PORT_OBJECT ConnectionPort;
-	PIPC_PORT_OBJECT CommunicationPort;
+	PIPC_PORT_OBJECT ConnectedPort;
+	IPC_PORT_MESSAGE_QUEUE MessageQueue;
+	CLIENT_ID CreatorId;
+	PETHREAD ClientThread;
 	void* CommunicationPortContext;
+	void* ClientSectionBase;
+	void* ServerSectionBase;
 	PMMSECTION SharedSection;
 };
 

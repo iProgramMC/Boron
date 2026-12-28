@@ -77,23 +77,11 @@ BSTATUS IpcPopMessage(
 }
 
 // NOTE: Nothing to do with the I/O message queue.  Maybe I should rename that one.
-BSTATUS IpcCreateMessageQueue(PIPC_PORT_MESSAGE_QUEUE* OutMessageQueue)
+void IpcInitializeMessageQueue(PIPC_PORT_MESSAGE_QUEUE MessageQueue)
 {
-	PIPC_PORT_MESSAGE_QUEUE MessageQueue = MmAllocatePool(
-		POOL_PAGED,
-		sizeof(IPC_PORT_MESSAGE_QUEUE)
-	);
-
-	if (!MessageQueue) {
-		return STATUS_INSUFFICIENT_MEMORY;
-	}
-
 	ExInitializeFastMutex(&MessageQueue->Mutex);
 	KeInitializeSemaphore(&MessageQueue->Semaphore, 0);
 	InitializeListHead(&MessageQueue->MessageList);
 
 	MessageQueue->NextMessageId = 0;
-
-	*OutMessageQueue = MessageQueue;
-	return STATUS_SUCCESS;
 }
