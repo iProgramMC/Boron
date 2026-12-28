@@ -4,11 +4,11 @@
 
 Module name:
 	ttyhost.c
-	
+
 Abstract:
 	This module implements the TTY (Virtual Teletype)
 	host file's support routines.
-	
+
 Author:
 	iProgramInCpp - 30 October 2025
 ***/
@@ -20,7 +20,7 @@ BSTATUS TtyFlushTempBuffer(PTERMINAL Terminal)
 {
 	if (Terminal->LineState.TempBufferLength == 0)
 		return STATUS_SUCCESS;
-	
+
 	IO_STATUS_BLOCK Ignored;
 	BSTATUS Status = IoWriteFile(
 		&Ignored,
@@ -32,7 +32,7 @@ BSTATUS TtyFlushTempBuffer(PTERMINAL Terminal)
 		false, // Cached
 		true   // TrustBuffer
 	);
-	
+
 	Terminal->LineState.TempBufferLength = 0;
 #ifdef SECURE
 	memset(Terminal->LineState.TempBuffer, 0, sizeof Terminal->LineState.TempBuffer);
@@ -49,7 +49,7 @@ BSTATUS TtyWriteCharacterToTempBuffer(PTERMINAL Terminal, char Character, bool E
 		if (FAILED(Status))
 			return Status;
 	}
-	
+
 	if (Escape)
 	{
 		if (Character == 127)
@@ -57,7 +57,7 @@ BSTATUS TtyWriteCharacterToTempBuffer(PTERMINAL Terminal, char Character, bool E
 			Status = TtyWriteCharacterToTempBuffer(Terminal, '^', false);
 			if (FAILED(Status))
 				return Status;
-			
+
 			Character = '?';
 		}
 		else if (Character >= 0 && Character <= 31)
@@ -65,11 +65,11 @@ BSTATUS TtyWriteCharacterToTempBuffer(PTERMINAL Terminal, char Character, bool E
 			Status = TtyWriteCharacterToTempBuffer(Terminal, '^', false);
 			if (FAILED(Status))
 				return Status;
-			
+
 			Character += '@';
 		}
 	}
-	
+
 	Terminal->LineState.TempBuffer[Terminal->LineState.TempBufferLength++] = Character;
 	return STATUS_SUCCESS;
 }
@@ -84,14 +84,14 @@ bool TtyIsSeekableHostFile(UNUSED PFCB Fcb)
 void TtyCreateObjectHostFile(PFCB Fcb, UNUSED PFILE_OBJECT FileObject)
 {
 	PREP_EXT;
-	
+
 	ObReferenceObjectByPointer(Host->Terminal);
 }
 
 void TtyDeleteObjectHostFile(PFCB Fcb, UNUSED PFILE_OBJECT FileObject)
 {
 	PREP_EXT;
-	
+
 	ObDereferenceObject(Host->Terminal);
 }
 
@@ -99,7 +99,7 @@ void TtyDeleteObjectHostFile(PFCB Fcb, UNUSED PFILE_OBJECT FileObject)
 BSTATUS TtyReadHostFile(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL MdlBuffer, uint32_t Flags)
 {
 	PREP_EXT;
-	
+
 	return IoReadFileMdl(
 		Iosb,
 		Host->Terminal->SessionToHostPipe,
@@ -116,11 +116,11 @@ static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character);
 BSTATUS TtyWriteHostFile(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL MdlBuffer, uint32_t Flags)
 {
 	PREP_EXT;
-	
+
 	// If raw mode is enabled, echo isn't enabled, and no conversion
 	// flags are set, then it's safe to just mirror the write directly.
 	PTERMINAL Terminal = Host->Terminal;
-	
+
 	if (Terminal->State.Local.RawMode &&
 		!Terminal->State.Local.Echo &&
 		!Terminal->State.Input.IgnoreCR &&
@@ -136,14 +136,14 @@ BSTATUS TtyWriteHostFile(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL 
 			false
 		);
 	}
-	
+
 	BSTATUS Status = KeWaitForSingleObject(&Terminal->StateMutex, true, TIMEOUT_INFINITE, KeGetPreviousMode());
 	if (FAILED(Status))
 	{
 		Iosb->Status = Status;
 		return Status;
 	}
-	
+
 	void* ReadAddress = NULL;
 	Status = MmMapPinnedPagesMdl(MdlBuffer, &ReadAddress);
 	if (FAILED(Status))
@@ -152,7 +152,7 @@ BSTATUS TtyWriteHostFile(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL 
 		KeReleaseMutex(&Terminal->StateMutex);
 		return Status;
 	}
-	
+
 	// TODO: what if they requested non-block IO?
 	Terminal->LineState.H2SIoFlags = Flags;
 	Terminal->LineState.S2HIoFlags = 0;
@@ -167,13 +167,13 @@ BSTATUS TtyWriteHostFile(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL 
 			break;
 		}
 	}
-	
+
 	if (SUCCEEDED(Status))
 	{
 		Iosb->BytesWritten = MdlBuffer->ByteCount;
 		Iosb->Status = Status;
 	}
-	
+
 	TtyFlushTempBuffer(Terminal);
 	MmUnmapPagesMdl(MdlBuffer);
 	KeReleaseMutex(&Terminal->StateMutex);
@@ -185,7 +185,7 @@ static BSTATUS TtyFlushLineBuffer(PTERMINAL Terminal)
 {
 	if (Terminal->LineState.LineBufferLength == 0)
 		return STATUS_SUCCESS;
-	
+
 	IO_STATUS_BLOCK Ignored;
 	BSTATUS Status = IoWriteFile(
 		&Ignored,
@@ -199,7 +199,7 @@ static BSTATUS TtyFlushLineBuffer(PTERMINAL Terminal)
 	);
 	if (FAILED(Status))
 		return Status;
-	
+
 	Terminal->LineState.LineBufferLength = 0;
 	Terminal->LineState.LineBufferPosition = 0;
 #ifdef SECURE
@@ -214,13 +214,13 @@ static BSTATUS TtyWriteStringEcho(PTERMINAL Terminal, const char* String)
 	if (!Terminal->State.Local.Echo)
 		// Echo disabled.
 		return STATUS_SUCCESS;
-	
+
 	while (*String)
 	{
 		TtyWriteCharacterToTempBuffer(Terminal, *String, false);
 		String++;
 	}
-	
+
 	return STATUS_SUCCESS;
 }
 
@@ -230,7 +230,7 @@ static BSTATUS TtyWriteCurrentLineFromPosition(PTERMINAL Terminal, int Position)
 	if (!Terminal->State.Local.Echo)
 		// Echo disabled.
 		return STATUS_SUCCESS;
-	
+
 	for (int i = Position; i < Terminal->LineState.LineBufferLength; i++)
 		TtyWriteCharacterToTempBuffer(Terminal, Terminal->LineState.LineBuffer[i], true);
 
@@ -259,14 +259,14 @@ static BSTATUS TtyWriteCharacter(PTERMINAL Terminal, char Character)
 static int TtyCountVisibleCharacters(PTERMINAL Terminal, int Start, int Length)
 {
 	int Count = Length;
-	
+
 	for (int i = Start; i < Start + Length; i++)
 	{
 		char Char = Terminal->LineState.LineBuffer[i];
 		if ((Char >= 0 && Char <= 31) || Char == 127)
 			Count++;
 	}
-	
+
 	return Count;
 }
 
@@ -275,24 +275,24 @@ static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character)
 	BSTATUS Status;
 	if (Terminal->State.Input.IgnoreCR && Character == '\r')
 		return STATUS_SUCCESS;
-	
+
 	if (Terminal->State.Input.ConvertCRToNL && Character == '\r')
 		Character = '\n';
 	else if (Terminal->State.Input.ConvertNLToCR && Character == '\n')
 		Character = '\r';
-	
+
 	if (Terminal->State.Local.RawMode)
 	{
 		// Not canonical mode, simply pass it along.
 		return TtyWriteCharacter(Terminal, Character);
 	}
-	
+
 	if (Character == Terminal->State.Chars.Erase)
 	{
 		// Backspace.  Erase the character at the current position.
 		if (Terminal->LineState.LineBufferPosition == 0)
 			return STATUS_SUCCESS;
-		
+
 		// This is scary.
 		memmove(
 			Terminal->LineState.LineBuffer + Terminal->LineState.LineBufferPosition,
@@ -301,7 +301,7 @@ static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character)
 		);
 		Terminal->LineState.LineBufferLength--;
 		Terminal->LineState.LineBufferPosition--;
-		
+
 		if (Terminal->State.Local.Echo)
 		{
 			char Buffer[16];
@@ -309,17 +309,17 @@ static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character)
 			TtyWriteStringEcho(Terminal, Buffer);
 			TtyWriteCurrentLineFromPosition(Terminal, Terminal->LineState.LineBufferPosition);
 		}
-		
+
 		return STATUS_SUCCESS;
 	}
-	
+
 	if (Character == Terminal->State.Chars.EraseLine)
 	{
 		// Go back the required amount of characters, then erase the entire line.
 		char Buffer[16];
 		snprintf(Buffer, sizeof Buffer, "\x1B[%dD\x1B[K", TtyCountVisibleCharacters(Terminal, 0, Terminal->LineState.LineBufferPosition));
 		TtyWriteStringEcho(Terminal, Buffer);
-		
+
 		Terminal->LineState.LineBufferLength = 0;
 		Terminal->LineState.LineBufferPosition = 0;
 #ifdef SECURE
@@ -327,21 +327,21 @@ static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character)
 #endif
 		return STATUS_SUCCESS;
 	}
-	
+
 	if (Character == Terminal->State.Chars.Interrupt)
 	{
 		// TODO: Add signals
 		DbgPrint("TTY: Interrupt pressed!");
 		return STATUS_SUCCESS;
 	}
-	
+
 	if (Character == Terminal->State.Chars.Suspend)
 	{
 		// TODO: Add job control
 		DbgPrint("TTY: Suspend pressed!");
 		return STATUS_SUCCESS;
 	}
-	
+
 	if (Character == '\r' ||
 		Character == '\n' ||
 		Character == Terminal->State.Chars.EndOfLine ||
@@ -349,14 +349,14 @@ static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character)
 	{
 		if (Terminal->State.Local.Echo)
 			TtyWriteCharacterToTempBuffer(Terminal, Character, false);
-		
+
 		TtyFlushTempBuffer(Terminal);
-		
+
 		Status = TtyFlushLineBuffer(Terminal);
 		TtyWriteCharacter(Terminal, Character);
 		return Status;
 	}
-	
+
 	if (Character == Terminal->State.Chars.EndOfFile)
 	{
 		// The end of file character is not added to the buffer.
@@ -365,18 +365,18 @@ static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character)
 		TtyFlushLineBuffer(Terminal);
 		return STATUS_END_OF_FILE;
 	}
-	
+
 	// Normal character.
 	if (Terminal->LineState.LineBufferLength >= LINE_BUFFER_MAX)
 		return TtyFlushLineBuffer(Terminal);
-	
+
 	// This is also scary.
 	memmove(
 		Terminal->LineState.LineBuffer + Terminal->LineState.LineBufferPosition + 1,
 		Terminal->LineState.LineBuffer + Terminal->LineState.LineBufferPosition,
 		sizeof(Terminal->LineState.LineBuffer) - Terminal->LineState.LineBufferPosition - 1
 	);
-	
+
 	Terminal->LineState.LineBuffer[Terminal->LineState.LineBufferPosition] = Character;
 	Terminal->LineState.LineBufferLength++;
 	TtyWriteCurrentLineFromPosition(Terminal, Terminal->LineState.LineBufferPosition);

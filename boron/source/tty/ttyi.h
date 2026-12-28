@@ -4,11 +4,11 @@
 
 Module name:
 	ttyi.h
-	
+
 Abstract:
 	This header defines internal function prototypes for
 	the pseudoterminal subsystem.
-	
+
 Author:
 	iProgramInCpp - 30 October 2025
 ***/
@@ -35,37 +35,37 @@ typedef struct
 	PFILE_OBJECT SessionToHostPipe;
 	PFCB HostToSessionPipeFcb;
 	PFCB SessionToHostPipeFcb;
-	
+
 	PFCB HostFcb;
 	PFCB SessionFcb;
-	
+
 	KMUTEX StateMutex;
 	TERMINAL_STATE State;
 	TERMINAL_WINDOW_SIZE WindowSize;
-	
+
 	struct
 	{
 		char LineBuffer[LINE_BUFFER_MAX];
-		
+
 		// The editing position inside the line buffer.
 		uint16_t LineBufferPosition;
-		
+
 		// The length of the contents of the line buffer.
 		uint16_t LineBufferLength;
-		
+
 		char TempBuffer[TEMP_BUFFER_MAX];
-		
+
 		// The length of the contents of the temporary buffer.
 		// This buffer is built during a write operation from the terminal
 		// host to the session, and at the end (or when the temp buffer is
 		// full), the contents of this buffer are flushed to the session
 		// to host stream.
 		uint16_t TempBufferLength;
-		
+
 		// Only used while processing terminal input. Flags used during
 		// I/O operations from host to session.
 		uint32_t H2SIoFlags;
-		
+
 		// Only used while processing terminal output. Flags used during
 		// I/O operations from session to host.
 		uint32_t S2HIoFlags;
@@ -77,7 +77,7 @@ TERMINAL, *PTERMINAL;
 typedef struct
 {
 	PTERMINAL Terminal;
-	
+
 	int Dummy;
 }
 TERMINAL_HOST, *PTERMINAL_HOST;
@@ -85,7 +85,7 @@ TERMINAL_HOST, *PTERMINAL_HOST;
 typedef struct
 {
 	PTERMINAL Terminal;
-	
+
 	int Dummy;
 }
 TERMINAL_SESSION, *PTERMINAL_SESSION;

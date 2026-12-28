@@ -4,11 +4,11 @@
 
 Module name:
 	ttyioctl.c
-	
+
 Abstract:
 	This module implements the TTY (Virtual Teletype)
 	device I/O control routine.
-	
+
 Author:
 	iProgramInCpp - 23 November 2025
 ***/
@@ -24,11 +24,11 @@ static BSTATUS TtyDeviceIoControlIn(PTERMINAL Terminal, int IoControlCode, const
 			// No data taken in.
 			if (InBufferSize != 0)
 				return STATUS_INVALID_PARAMETER;
-			
+
 			// This many bytes put out.
 			if (OutBufferSize != sizeof(TERMINAL_STATE))
 				return STATUS_INVALID_PARAMETER;
-			
+
 			memcpy(OutBuffer, &Terminal->State, sizeof(TERMINAL_STATE));
 			return STATUS_SUCCESS;
 		}
@@ -37,11 +37,11 @@ static BSTATUS TtyDeviceIoControlIn(PTERMINAL Terminal, int IoControlCode, const
 			// This many bytes taken in.
 			if (InBufferSize != sizeof(TERMINAL_STATE))
 				return STATUS_INVALID_PARAMETER;
-			
+
 			// No bytes put out.
 			if (OutBufferSize != 0)
 				return STATUS_INVALID_PARAMETER;
-			
+
 			memcpy(&Terminal->State, InBuffer, sizeof(TERMINAL_STATE));
 			return STATUS_SUCCESS;
 		}
@@ -50,11 +50,11 @@ static BSTATUS TtyDeviceIoControlIn(PTERMINAL Terminal, int IoControlCode, const
 			// No data taken in.
 			if (InBufferSize != 0)
 				return STATUS_INVALID_PARAMETER;
-			
+
 			// This many bytes put out.
 			if (OutBufferSize != sizeof(TERMINAL_WINDOW_SIZE))
 				return STATUS_INVALID_PARAMETER;
-			
+
 			memcpy(OutBuffer, &Terminal->WindowSize, sizeof(TERMINAL_WINDOW_SIZE));
 			return STATUS_SUCCESS;
 		}
@@ -63,16 +63,16 @@ static BSTATUS TtyDeviceIoControlIn(PTERMINAL Terminal, int IoControlCode, const
 			// This many bytes taken in.
 			if (InBufferSize != sizeof(TERMINAL_WINDOW_SIZE))
 				return STATUS_INVALID_PARAMETER;
-			
+
 			// No bytes put out.
 			if (OutBufferSize != 0)
 				return STATUS_INVALID_PARAMETER;
-			
+
 			memcpy(&Terminal->WindowSize, InBuffer, sizeof(TERMINAL_WINDOW_SIZE));
 			return STATUS_SUCCESS;
 		}
 	}
-	
+
 	return STATUS_UNSUPPORTED_FUNCTION;
 }
 
@@ -81,9 +81,9 @@ BSTATUS TtyDeviceIoControl(PTERMINAL Terminal, int IoControlCode, const void* In
 	BSTATUS Status = KeWaitForSingleObject(&Terminal->StateMutex, true, TIMEOUT_INFINITE, KeGetPreviousMode());
 	if (FAILED(Status))
 		return Status;
-	
+
 	Status = TtyDeviceIoControlIn(Terminal, IoControlCode, InBuffer, InBufferSize, OutBuffer, OutBufferSize);
-	
+
 	KeReleaseMutex(&Terminal->StateMutex);
 	return Status;
 }

@@ -4,11 +4,11 @@
 
 Module name:
 	ttysess.c
-	
+
 Abstract:
 	This module implements the TTY (Virtual Teletype)
 	session file's support routines.
-	
+
 Author:
 	iProgramInCpp - 30 October 2025
 ***/
@@ -24,14 +24,14 @@ bool TtyIsSeekableSessionFile(UNUSED PFCB Fcb)
 void TtyCreateObjectSessionFile(PFCB Fcb, UNUSED PFILE_OBJECT FileObject)
 {
 	PREP_EXT;
-	
+
 	ObReferenceObjectByPointer(Session->Terminal);
 }
 
 void TtyDeleteObjectSessionFile(PFCB Fcb, UNUSED PFILE_OBJECT FileObject)
 {
 	PREP_EXT;
-	
+
 	ObDereferenceObject(Session->Terminal);
 }
 
@@ -39,7 +39,7 @@ void TtyDeleteObjectSessionFile(PFCB Fcb, UNUSED PFILE_OBJECT FileObject)
 BSTATUS TtyReadSessionFile(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PMDL MdlBuffer, uint32_t Flags)
 {
 	PREP_EXT;
-	
+
 	return IoReadFileMdl(
 		Iosb,
 		Session->Terminal->HostToSessionPipe,
@@ -55,7 +55,7 @@ BSTATUS TtyWriteSessionFile(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PM
 {
 	PREP_EXT;
 	PTERMINAL Terminal = Session->Terminal;
-	
+
 	if (!Terminal->State.Output.ConvertNLToCRNL &&
 		!Terminal->State.Output.ConvertCRToNLOutput)
 	{
@@ -69,14 +69,14 @@ BSTATUS TtyWriteSessionFile(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PM
 			false
 		);
 	}
-	
+
 	BSTATUS Status = KeWaitForSingleObject(&Terminal->StateMutex, true, TIMEOUT_INFINITE, KeGetPreviousMode());
 	if (FAILED(Status))
 	{
 		Iosb->Status = Status;
 		return Status;
 	}
-	
+
 	void* ReadAddress = NULL;
 	Status = MmMapPinnedPagesMdl(MdlBuffer, &ReadAddress);
 	if (FAILED(Status))
@@ -85,7 +85,7 @@ BSTATUS TtyWriteSessionFile(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PM
 		KeReleaseMutex(&Terminal->StateMutex);
 		return Status;
 	}
-	
+
 	Terminal->LineState.H2SIoFlags = 0;
 	Terminal->LineState.S2HIoFlags = Flags;
 	char* Chars = ReadAddress;
@@ -95,21 +95,21 @@ BSTATUS TtyWriteSessionFile(PIO_STATUS_BLOCK Iosb, PFCB Fcb, uint64_t Offset, PM
 		char Char = Chars[i];
 		if (Terminal->State.Output.ConvertCRToNLOutput && Char == '\r')
 			Char = '\n';
-		
+
 		if (Terminal->State.Output.ConvertNLToCRNL && Char == '\n')
 		{
 			Status = TtyWriteCharacterToTempBuffer(Terminal, '\r', false);
 			if (FAILED(Status))
 				break;
 		}
-		
+
 		Status = TtyWriteCharacterToTempBuffer(Terminal, Char, false);
 		if (FAILED(Status))
 			break;
-		
+
 		BytesWritten = i + 1;
 	}
-	
+
 	Iosb->BytesWritten = BytesWritten;
 	Iosb->Status = Status;
 	TtyFlushTempBuffer(Terminal);
