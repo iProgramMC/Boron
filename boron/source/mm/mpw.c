@@ -15,6 +15,7 @@ Author:
 #include "mi.h"
 #include <io.h>
 #include <ps.h>
+#include <cc.h>
 
 // The modified page writer system will be implemented in two halves:
 //
@@ -342,6 +343,10 @@ void MmTruncateFileCache(PFCB Fcb, uint64_t StartOffset)
 		&StartPageIndex,
 		Fcb
 	);
+
+	// TODO: To get around an issue in IoSetPageModifiedFcb, wipe all the viewcaches beyond
+	// this offset, including at this offset.
+	CcPurgeViewsForFileEx(Fcb, StartOffset);
 
 	ASSERT(SUCCEEDED(Status));
 }
