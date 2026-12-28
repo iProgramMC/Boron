@@ -4,118 +4,142 @@
 
 Module name:
 	ipc.h
-	
+
 Abstract:
 	This header file contains declarations for the Boron local
 	interprocess communication (IPC) port object and its interfaces.
-	
+
 Author:
-	iProgramInCpp - 13 June 2026
+	iProgramInCpp - 28 December 2026
 ***/
 #pragma once
 
+#include <ke.h>
 #include <mm.h>
+#include <ps.h>
 
-#define MAX_SMALL_MESSAGE (65280)
+// TODO: make these public.
+// -------------beginning of public declarations-------------
 
-typedef struct tagIPC_PORT_CONNECTION IPC_PORT_CONNECTION, *PIPC_PORT_CONNECTION;
-typedef struct tagIPC_PORT IPC_PORT, *PIPC_PORT;
+// Note: Also includes sizeof(PORT_MESSAGE).
+#define PORT_MAX_MESSAGE_LENGTH (256)
 
-typedef struct
+enum
 {
-	// The entry into the list of pending messages.
-	LIST_ENTRY ListEntry;
-	
-	// The code for the message.  This code is application-specific and the kernel
-	// passes it along verbatim.
-	int MessageCode;
-	
-	// A message may have an object associated with it.  The client passes an
-	// arbitrary HANDLE, which this message references and passes along to the
-	// server.
-	void* AssociatedObject;
-	
-	// For small messages, a contiguous buffer is stored alongside the message,
-	// in a single allocation.
-	uint16_t BufferSize;
-	char Buffer[];
-}
-IPC_MESSAGE, *PIPC_MESSAGE;
-
-typedef struct
-{
-	// The entry into the list of pending connection requests.
-	LIST_ENTRY ListEntry;
-	
-	// Events signalled upon a rejection/acceptance of the connection.
-	BSTATUS RejectedReason;
-	KEVENT RejectedEvent;
-	KEVENT AcceptedEvent;
-	
-	// The client process trying to connect.
-	PEPROCESS ClientProcess;
-}
-IPC_CONNECTION_REQUEST, *PIPC_CONNECTION_REQUEST;
-
-typedef struct
-{
-	// An event that's SIGNALLED when there are messages in the list. This is a
-	// notification event.
-	//
-	// This event is placed at the TOP of IPC_MESSAGE_QUEUE, and the IPC_MESSAGE_QUEUE
-	// structure is also placed at the top of the IPC_PORT_CONNECTION and IPC_PORT
-	// structures.  This is to allow OSWaitForMultipleObjects/OSWaitForSingleObject
-	// to function (and wait on the correct KEVENT) without additional code.
-	KEVENT PendingMessagesEvent;
-	
-	// Mutex guarding the message list lock.
-	KMUTEX MessageListMutex;
-	
-	// The list of messages sent to this process.
-	LIST_ENTRY MessageListHead;
-	
-	// The list of connection requests sent to this process.
-	// Only used for connection ID 0.
-	LIST_ENTRY ConnectionRequestListHead;
-}
-IPC_MESSAGE_QUEUE, *PIPC_MESSAGE_QUEUE;
-
-struct tagIPC_PORT_CONNECTION
-{
-	// This MUST be the first item in this structure to allow OSWaitForObjects
-	// calls to function properly without additional code.
-	IPC_MESSAGE_QUEUE Messages;
-	
-	// The port this connection relates to.
-	PIPC_PORT Port;
-	
-	// Entry within the tree of connections in the IPC port object.
-	RBTREE_ENTRY ConnectionEntry;
-	
-	// The key of the ConnectionEntry contains the ID of the connection.
+	PORT_CONNECTION,
+	PORT_COMMUNICATION,
 };
 
-struct tagIPC_PORT
+enum
 {
-	// Mutex guarding the list of connections.
-	KMUTEX ConnectionsMutex;
-	
-	// The list of connections, indexed by connection ID.
-	RBTREE Connections;
-	
-	// A shortcut to the connection with ID of 0.
-	PIPC_PORT_CONNECTION HostConnection;
-	
-	// The next connection ID.
-	//
-	// Connection 0 is reserved for the host, and subsequent connection
-	// IDs are created for each accepted connection request.
-	uint64_t NextConnectionID;
+	// Request expecting a reply.
+	IPC_MSG_REQUEST,
+	// Reply to an IPC_MSG_REQUEST message.
+	IPC_MSG_REPLY,
+	// Request that doesn't expect a reply.
+	IPC_MSG_DATAGRAM,
+	// Reply to an IPC_MSG_REPLY, received asynchronously, because
+	// the thread wasn't waiting for a reply.
+	IPC_MSG_ASYNC_REPLY,
+	// Indicates that the client disconnected nicely.
+	IPC_MSG_PORT_CLOSED,
+	// Indicates that the client was terminated unwillingly.
+	IPC_MSG_UNCLEAN_CLOSE,
 };
 
-// ==== Exposed Interface ====
+typedef struct
+{
+	HANDLE ProcessId;
+	HANDLE ThreadId;
+}
+CLIENT_ID, *PCLIENT_ID;
 
+typedef struct
+{
+	uint32_t Length;
+	uint16_t HeaderLength;
+	uint16_t Type;
+	CLIENT_ID ClientId;
+	uint32_t MessageId;
+}
+PORT_MESSAGE, *PPORT_MESSAGE;
 
+typedef struct
+{
+	PORT_MESSAGE Message;
+	char Data[PORT_MAX_MESSAGE_LENGTH - sizeof(PORT_MESSAGE)];
+}
+PORT_MESSAGE_BUFFER, *PPORT_MESSAGE_BUFFER;
+
+// This structure describes a locally provided section for IPC.
+//
+// If provided, both the server and the client will have a part of this section mapped,
+// and their views will be filled in in this struct, too.
+typedef struct
+{
+	// Locally provided section handle.
+	HANDLE SectionHandle;
+	// Locally provided section offset.
+	uint64_t SectionOffset;
+	// Locally provided size of the view within the section.
+	size_t ViewSize;
+
+	// After a successful connection, this field receives the base address of the
+	// mapped view, within the requestor's address space.
+	void* ViewBase;
+	// Ditto, but inside the receiver's remote address space.  This should only be used
+	// to calculate addresses meaningful to the receiver.
+	uintptr_t ViewRemoteBase;
+}
+PORT_VIEW, *PPORT_VIEW;
+
+// This structure describes a remote-provided section for IPC.
+typedef struct
+{
+	// The size of the remote-provided section.
+	size_t ViewSize;
+	// The address of the view within the local address space.
+	void* ViewBase;
+	// The address of the view within the remote address space.
+	// From the prespective of the current process, this should only be used to calculate
+	// addresses meaningful to the receiver.
+	uintptr_t ViewRemoteBase;
+}
+REMOTE_PORT_VIEW, *PREMOTE_PORT_VIEW;
+
+// -------------end of public declarations-------------
+
+typedef struct
+{
+	LIST_ENTRY Entry;
+	PETHREAD RepliedToThread; // referenced when replying, dereferenced by the reply receiver
+	void* PortContext;
+	PORT_MESSAGE Message;
+}
+IPC_PORT_MESSAGE, *PIPC_PORT_MESSAGE;
+
+typedef struct
+{
+	LIST_ENTRY MessageList;
+	KSEMAPHORE Semaphore;
+	uint32_t NextMessageId;
+	size_t MaxMessageLength;
+}
+IPC_PORT_MESSAGE_QUEUE, *PIPC_PORT_MESSAGE_QUEUE;
+
+typedef struct tag_IPC_PORT_OBJECT IPC_PORT_OBJECT, *PIPC_PORT_OBJECT;
+
+struct tag_IPC_PORT_OBJECT
+{
+	int Type;
+	uint32_t Flags;
+	PIPC_PORT_MESSAGE_QUEUE ConnectionQueue;
+	PIPC_PORT_MESSAGE_QUEUE RequestQueue;
+	PIPC_PORT_OBJECT ConnectionPort;
+	PIPC_PORT_OBJECT CommunicationPort;
+	void* CommunicationPortContext;
+	PMMSECTION SharedSection;
+};
 
 #ifdef KERNEL
 
