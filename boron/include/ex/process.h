@@ -4,10 +4,10 @@
 
 Module name:
 	ex/process.h
-	
+
 Abstract:
 	This header file defines the executive process structure.
-	
+
 Author:
 	iProgramInCpp - 8 January 2024
 ***/
@@ -25,28 +25,31 @@ struct EPROCESS_tag
 {
 	// The kernel side process.
 	KPROCESS Pcb;
-	
+
 	// The exit code of the process.
 	int ExitCode;
-	
+
 	// The ID of the process.
 	HANDLE ProcessId;
-	
+
 	// The Virtual Address Descriptor list of this process.
 	MMVAD_LIST VadList;
-	
+
 	// The heap manager for this process.
 	MMHEAP Heap;
-	
+
 	// Rwlock that guards the address space of the process.
 	// TODO:  Perhaps this should be replaced by the VAD list lock?
 	EX_RW_LOCK AddressLock;
-	
+
 	// Object handle table.  This handle table manages objects opened by the process.
 	void* HandleTable;
-	
+
 	// A "friendly name" for the process.
 	char ImageName[MAX_IMAGE_NAME];
+
+	// The next thread ID.
+	uint32_t NextThreadId;
 };
 
 #define PsGetCurrentProcess() ((PEPROCESS)KeGetCurrentProcess())
