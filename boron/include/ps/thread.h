@@ -4,11 +4,11 @@
 
 Module name:
 	ps/thread.h
-	
+
 Abstract:
 	This header file defines the ETHREAD structure, which is an
 	extension of KTHREAD, and is exposed by the object manager.
-	
+
 Author:
 	iProgramInCpp - 26 November 2023
 ***/
@@ -19,14 +19,16 @@ Author:
 typedef struct ETHREAD_tag
 {
 	KTHREAD Tcb;
-	
+
 	PEPROCESS Process;
-	
+
 	void* UserStack;
-	
+
 	size_t UserStackSize;
-	
+
 	bool Initialized;
+
+	uint32_t ThreadId;
 }
 ETHREAD, *PETHREAD;
 

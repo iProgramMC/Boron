@@ -114,6 +114,10 @@ static BSTATUS PspInitializeThread(PETHREAD Thread, PEPROCESS Process, PKTHREAD_
 
 	// TODO: Initialize other ETHREAD attributes.  Currently there's just the TCB.
 
+	Thread->Process = Process;
+
+	Thread->ThreadId = AtFetchAdd(Process->NextThreadId, 1);
+
 	// Ready the thread.
 	if (!CreateSuspended)
 		KeReadyThread(&Thread->Tcb);
