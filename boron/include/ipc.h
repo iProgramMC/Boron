@@ -124,7 +124,7 @@ typedef struct
 	LIST_ENTRY Entry;
 	PETHREAD RepliedToThread; // referenced when replying, dereferenced by the reply receiver
 	void* PortContext;
-	PORT_MESSAGE Message;
+	PORT_MESSAGE Header;
 	char Data[PORT_MAX_MESSAGE_LENGTH_DATA];
 }
 IPC_PORT_MESSAGE, *PIPC_PORT_MESSAGE;
@@ -136,6 +136,7 @@ static_assert(
 
 typedef struct
 {
+	FAST_MUTEX Mutex;
 	LIST_ENTRY MessageList;
 	KSEMAPHORE Semaphore;
 	uint32_t NextMessageId;

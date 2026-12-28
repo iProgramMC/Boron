@@ -13,3 +13,12 @@ extern POBJECT_TYPE IpcPortObjectType;
 PIPC_PORT_MESSAGE IpcAllocateMessage();
 
 void IpcFreeMessage(PIPC_PORT_MESSAGE Message);
+
+void IpcPushMessage(PIPC_PORT_MESSAGE Message, PIPC_PORT_MESSAGE_QUEUE MessageQueue);
+
+BSTATUS IpcPopMessage(
+	PIPC_PORT_MESSAGE_QUEUE MessageQueue,
+	PIPC_PORT_MESSAGE* OutMessage,
+	bool Alertable,
+	int TimeoutMS
+);
