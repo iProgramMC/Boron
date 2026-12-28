@@ -22,7 +22,11 @@ Author:
 // -------------beginning of public declarations-------------
 
 // Note: Also includes sizeof(PORT_MESSAGE).
-#define PORT_MAX_MESSAGE_LENGTH (256)
+#define PORT_MAX_MESSAGE_LENGTH_TOTAL (256)
+
+#define PORT_MAX_MESSAGE_LENGTH_DATA \
+	(PORT_MAX_MESSAGE_LENGTH_TOTAL \
+		- sizeof(PORT_MESSAGE) - sizeof(PORT_MESSAGE_OPAQUE))
 
 enum
 {
@@ -73,7 +77,7 @@ PORT_MESSAGE_OPAQUE, *PPORT_MESSAGE_OPAQUE;
 typedef struct
 {
 	PORT_MESSAGE Message;
-	char Data[PORT_MAX_MESSAGE_LENGTH - sizeof(PORT_MESSAGE) - sizeof(PORT_MESSAGE_OPAQUE)];
+	char Data[PORT_MAX_MESSAGE_LENGTH_DATA];
 }
 PORT_MESSAGE_BUFFER, *PPORT_MESSAGE_BUFFER;
 
@@ -121,7 +125,7 @@ typedef struct
 	PETHREAD RepliedToThread; // referenced when replying, dereferenced by the reply receiver
 	void* PortContext;
 	PORT_MESSAGE Message;
-	char Data[PORT_MAX_MESSAGE_LENGTH - sizeof(PORT_MESSAGE) - sizeof(PORT_MESSAGE_OPAQUE)];
+	char Data[PORT_MAX_MESSAGE_LENGTH_DATA];
 }
 IPC_PORT_MESSAGE, *PIPC_PORT_MESSAGE;
 
