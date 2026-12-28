@@ -43,6 +43,7 @@ enum {
 	ACCESS_VIOLATION_USER = 4,
 };
 
+// TODO: Separate access violations and in-page errors.
 typedef struct
 {
 	// The address of the instruction that caused the access violation.
