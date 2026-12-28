@@ -272,7 +272,6 @@ static int TtyCountVisibleCharacters(PTERMINAL Terminal, int Start, int Length)
 
 static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character)
 {
-	BSTATUS Status;
 	if (Terminal->State.Input.IgnoreCR && Character == '\r')
 		return STATUS_SUCCESS;
 
@@ -341,29 +340,24 @@ static BSTATUS TtyProcessCharacter(PTERMINAL Terminal, char Character)
 		DbgPrint("TTY: Suspend pressed!");
 		return STATUS_SUCCESS;
 	}
-/*
-	if (Character == '\r' ||
-		Character == '\n' ||
-		Character == Terminal->State.Chars.EndOfLine ||
-		Character == Terminal->State.Chars.EndOfLine2)
-	{
-		if (Terminal->State.Local.Echo)
-			TtyWriteCharacterToTempBuffer(Terminal, Character, false);
 
-		TtyFlushTempBuffer(Terminal);
-
-		Status = TtyFlushLineBuffer(Terminal);
-		TtyWriteCharacter(Terminal, Character);
-		return Status;
-	}
-*/
 	if (Character == Terminal->State.Chars.EndOfFile)
 	{
-		// The end of file character is not added to the buffer.
-		// The line is submitted without a newline added to it.
-		Terminal->LineState.H2SIoFlags |= IO_RW_TERMINATE_READ;
-		TtyFlushLineBuffer(Terminal);
-		return STATUS_END_OF_FILE;
+		if (Terminal->LineState.LineBufferLength != 0)
+		{
+			// The end of file character is not added to the buffer.
+			// The line is submitted without a newline added to it.
+			return TtyFlushLineBuffer(Terminal);
+		}
+
+		// Write an empty message to signal end of file.
+		return IoPushMessage(
+			Terminal->HostToSessionMessageQueue,
+			NULL,
+			0,
+			false,  // NonBlocking
+			false   // AlertableWait
+		);
 	}
 
 	// Normal character.
