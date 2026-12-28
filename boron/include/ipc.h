@@ -66,8 +66,14 @@ PORT_MESSAGE, *PPORT_MESSAGE;
 
 typedef struct
 {
+	uintptr_t Opaque[4];
+}
+PORT_MESSAGE_OPAQUE, *PPORT_MESSAGE_OPAQUE;
+
+typedef struct
+{
 	PORT_MESSAGE Message;
-	char Data[PORT_MAX_MESSAGE_LENGTH - sizeof(PORT_MESSAGE)];
+	char Data[PORT_MAX_MESSAGE_LENGTH - sizeof(PORT_MESSAGE) - sizeof(PORT_MESSAGE_OPAQUE)];
 }
 PORT_MESSAGE_BUFFER, *PPORT_MESSAGE_BUFFER;
 
@@ -115,8 +121,14 @@ typedef struct
 	PETHREAD RepliedToThread; // referenced when replying, dereferenced by the reply receiver
 	void* PortContext;
 	PORT_MESSAGE Message;
+	char Data[PORT_MAX_MESSAGE_LENGTH - sizeof(PORT_MESSAGE) - sizeof(PORT_MESSAGE_OPAQUE)];
 }
 IPC_PORT_MESSAGE, *PIPC_PORT_MESSAGE;
+
+static_assert(
+	sizeof(PORT_MESSAGE_OPAQUE) + sizeof(PORT_MESSAGE_BUFFER) == sizeof(IPC_PORT_MESSAGE),
+	"Well, I calibrated it so that these would be the same size.  Fix it!"
+);
 
 typedef struct
 {
