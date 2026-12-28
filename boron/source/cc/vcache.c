@@ -114,17 +114,36 @@ BSTATUS CcReadFileMdlFcb(
 	ASSERT(Fcb);
 	ExAcquireFastMutex(&Fcb->CacheInfo.ViewCacheMutex, false);
 
+	// NOTE: This is racy, but trying to read from a file while you're writing to it is inherently
+	// racy anyway, so this should be fine.
+	//
+	// NOTE 2: The length SHOULDN'T change throughout this read operation because:
+	// - we should have the FCB locked as shared at least, and
+	// - we have the viewcache mutex acquired anyway.
+	uint64_t FileLength = AtLoad(Fcb->FileLength);
+
 	while (Size)
 	{
 		size_t ViewOffset = FileOffset % VIEW_CACHE_SIZE;
 
+		size_t BytesTillEnd = FileLength - FileOffset;
 		size_t BytesTillNext = VIEW_CACHE_SIZE - ViewOffset;
-		size_t CopyAmount;
+		size_t CopyAmount = Size;
 
-		if (Size < BytesTillNext)
-			CopyAmount = Size;
-		else
+		// TODO: we shouldn't apply this fix HERE, but rather, in Io.  However, the fix in Io
+		// would be a little bit more complicated, because we'll need to modify the MDL, and I'd
+		// rather not have to take care of that right now.
+		if (CopyAmount > BytesTillNext) {
 			CopyAmount = BytesTillNext;
+		}
+
+		if (CopyAmount > BytesTillEnd) {
+			CopyAmount = BytesTillEnd;
+		}
+
+		if (CopyAmount == 0) {
+			break;
+		}
 
 		// First of all, look up the view, see if it exists.
 		//
@@ -154,7 +173,6 @@ BSTATUS CcReadFileMdlFcb(
 			return (IoStatusBlock->Status = KeGetAccessViolationParameters()->FaultReason);
 		}
 		OR_RETHROW;
-
 
 		MdlOffset += CopyAmount;
 		FileOffset += CopyAmount;
