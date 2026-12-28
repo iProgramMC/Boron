@@ -22,3 +22,5 @@ BSTATUS IpcPopMessage(
 	bool Alertable,
 	int TimeoutMS
 );
+
+BSTATUS IpcCreateMessageQueue(PIPC_PORT_MESSAGE_QUEUE* OutMessageQueue);
