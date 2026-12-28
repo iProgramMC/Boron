@@ -55,8 +55,6 @@ struct KTHREAD_tag
 
 	KPROCESSOR_MODE Mode;
 
-	int ThreadId;
-
 	KPRIORITY Priority; // base priority + priority boost
 	KPRIORITY BasePriority;
 	KPRIORITY PriorityBoost; // boosts for exactly one quantum
