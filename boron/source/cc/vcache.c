@@ -16,8 +16,8 @@ Author:
 #include <io.h>
 #include <string.h>
 
-// Purge any VADs associated with this FCB.
-void CcPurgeViewsForFile(PFCB Fcb)
+// Purge any VADs associated with this FCB, starting at and including a specified offset.
+void CcPurgeViewsForFileEx(PFCB Fcb, uint64_t StartOffset64)
 {
 	// NOTE: This is *only* meant to be called when dereferencing
 	// the FCB for the last time, and it's about to be wiped out!
@@ -25,10 +25,19 @@ void CcPurgeViewsForFile(PFCB Fcb)
 	// However we will still protect against race conditions just in case.
 	ExAcquireFastMutex(&Fcb->CacheInfo.ViewCacheMutex, false);
 
-	while (!IsEmptyRbTree(&Fcb->CacheInfo.ViewCache))
+	uintptr_t StartKey = (uintptr_t)(StartOffset64 / VIEW_CACHE_SIZE);
+
+	for (PRBTREE_ENTRY CurrentEntry = GetFirstEntryRbTree(&Fcb->CacheInfo.ViewCache);
+		CurrentEntry != NULL;
+	)
 	{
-		// Get the first entry and remove it.
-		PRBTREE_ENTRY Entry = GetFirstEntryRbTree(&Fcb->CacheInfo.ViewCache);
+		PRBTREE_ENTRY Entry = CurrentEntry;
+		CurrentEntry = GetNextEntryRbTree(CurrentEntry);
+
+		if (Entry->Key < StartKey) {
+			continue;
+		}
+
 		RemoveItemRbTree(&Fcb->CacheInfo.ViewCache, Entry);
 		ExReleaseFastMutex(&Fcb->CacheInfo.ViewCacheMutex);
 
@@ -40,6 +49,11 @@ void CcPurgeViewsForFile(PFCB Fcb)
 
 	ASSERT(IsEmptyRbTree(&Fcb->CacheInfo.ViewCache));
 	ExReleaseFastMutex(&Fcb->CacheInfo.ViewCacheMutex);
+}
+
+void CcPurgeViewsForFile(PFCB Fcb)
+{
+	return CcPurgeViewsForFileEx(Fcb, 0);
 }
 
 // NOTE: The view cache mutex needs to be locked.

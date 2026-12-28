@@ -63,6 +63,7 @@ void CcPurgeViewsOverLimit(int LeaveSpaceFor);
 // Purge any VADs associated with this FCB.
 // This function is to be called when the FCB loses its last reference.
 void CcPurgeViewsForFile(PFCB Fcb);
+void CcPurgeViewsForFileEx(PFCB Fcb, uint64_t StartOffset);
 
 // Unmaps ALL the view cache mappings.
 void CcUnmapAllViews();
