@@ -35,6 +35,9 @@ typedef struct ETHREAD_tag
 	void* ReplyMessage; // actually PIPC_MESSAGE_CONTAINER
 	uint32_t ReplyMessageId;
 	KSEMAPHORE ReplySemaphore;
+	bool IpcOnThreadExitCalled;
+	bool IsReceivedMessageIdValid;
+	uint32_t ReceivedMessageId;
 }
 ETHREAD, *PETHREAD;
 

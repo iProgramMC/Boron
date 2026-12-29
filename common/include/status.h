@@ -105,6 +105,12 @@ enum
 	// IPC error codes
 	STATUS_PORT_CLOSED,         // The host closed the port before the client could connect to it.
 	STATUS_MESSAGE_TOO_LONG,    // The message cannot be created because the buffer is too long.
+	STATUS_INVALID_PORT_HANDLE,
+	STATUS_PORT_DISCONNECTED,
+	STATUS_REPLY_LOST,
+	STATUS_INVALID_CLIENT_ID,
+	STATUS_REPLY_MESSAGE_MISMATCH,
+	STATUS_RECEIVE_UNSUCCESSFUL,
 
 	// CPU execution error codes
 	STATUS_INVALID_INSTRUCTION,      // The program has attempted to execute an invalid instruction.

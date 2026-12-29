@@ -16,6 +16,8 @@ Author:
 
 POBJECT_TYPE IpcPortObjectType;
 
+FAST_MUTEX IpcLock;
+
 BSTATUS IpcCreatePortObjectType()
 {
 	BSTATUS Status = ObCreateObjectType(
@@ -32,6 +34,8 @@ BSTATUS IpcCreatePortObjectType()
 
 bool IpcInitSystem()
 {
+	ExInitializeFastMutex(&IpcLock);
+
 	if (FAILED(IpcCreatePortObjectType()))
 		return false;
 
