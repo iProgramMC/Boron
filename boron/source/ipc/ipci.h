@@ -10,6 +10,10 @@ extern OBJECT_TYPE_INFO IpcPortObjectTypeInfo;
 
 extern POBJECT_TYPE IpcPortObjectType;
 
+// Global lock used for inter-port synchronization.
+// TODO: Don't share a global lock.
+extern FAST_MUTEX IpcLock;
+
 PIPC_PORT_MESSAGE IpcAllocateMessage();
 
 void IpcFreeMessage(PIPC_PORT_MESSAGE Message);
@@ -25,3 +29,7 @@ BSTATUS IpcPopMessage(
 
 // NOTE: Nothing to do with the I/O message queue.  Maybe I should rename that one.
 void IpcInitializeMessageQueue(PIPC_PORT_MESSAGE_QUEUE MessageQueue);
+
+void IpcDeletePortObject(void* PortObjectV);
+
+void IpcClosePortObject(void* PortObjectV, int HandleCount);

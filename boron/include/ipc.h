@@ -53,6 +53,9 @@ enum
 	IPC_MSG_UNCLEAN_CLOSE,
 };
 
+// If the port doesn't have a name associated with it.
+#define PORT_FLAGS_NAMELESS (1 << 0)
+
 typedef struct
 {
 	HANDLE ProcessId;
@@ -140,6 +143,8 @@ typedef struct
 {
 	FAST_MUTEX Mutex;
 	LIST_ENTRY MessageList;
+	// TODO: this semaphore should be allocated separately in NP pool.
+	// We don't currently perform out-paging on paged pool though.
 	KSEMAPHORE Semaphore;
 	uint32_t NextMessageId;
 }
@@ -150,6 +155,7 @@ typedef struct tag_IPC_PORT_OBJECT IPC_PORT_OBJECT, *PIPC_PORT_OBJECT;
 struct tag_IPC_PORT_OBJECT
 {
 	int Type;
+	uint32_t Flags;
 	PIPC_PORT_OBJECT ConnectionPort;
 	PIPC_PORT_OBJECT ConnectedPort;
 	IPC_PORT_MESSAGE_QUEUE MessageQueue;
@@ -158,7 +164,13 @@ struct tag_IPC_PORT_OBJECT
 	void* CommunicationPortContext;
 	void* ClientSectionBase;
 	void* ServerSectionBase;
+	size_t ClientSectionSize;
+	size_t ServerSectionSize;
+	PEPROCESS SectionsMappedInProcess;
 	PMMSECTION SharedSection;
+	FAST_MUTEX Mutex;
+	LIST_ENTRY ReplyChainHead;
+	LIST_ENTRY DataInfoChainHead;
 };
 
 #ifdef KERNEL

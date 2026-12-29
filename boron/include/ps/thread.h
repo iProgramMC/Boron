@@ -29,6 +29,12 @@ typedef struct ETHREAD_tag
 	bool Initialized;
 
 	uint32_t ThreadId;
+
+	LIST_ENTRY IpcReplyChainEntry;
+	KSEMAPHORE IpcReplySemaphore;
+	uint32_t IpcReplyMessageId;
+	bool IpcOnThreadExitedCalled;
+	void* IpcReplyMessage;
 }
 ETHREAD, *PETHREAD;
 

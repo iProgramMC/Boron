@@ -16,12 +16,24 @@ Author:
 // Allocates a message block.
 PIPC_PORT_MESSAGE IpcAllocateMessage()
 {
-	return MmAllocatePool(POOL_PAGED, sizeof(IPC_PORT_MESSAGE));
+	PIPC_PORT_MESSAGE Message = MmAllocatePool(POOL_PAGED, sizeof(IPC_PORT_MESSAGE));
+	if (!Message) {
+		return NULL;
+	}
+
+	Message->RepliedToThread = NULL;
+	Message->PortContext = NULL;
+	return Message;
 }
 
 // Frees a message block.
 void IpcFreeMessage(PIPC_PORT_MESSAGE Message)
 {
+	if (Message->RepliedToThread) {
+		ObDereferenceObject(Message->RepliedToThread);
+		Message->RepliedToThread = NULL;
+	}
+
 	return MmFreePool(Message);
 }
 
