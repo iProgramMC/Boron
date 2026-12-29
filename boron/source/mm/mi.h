@@ -16,6 +16,7 @@ Author:
 #define NS64_MI_H
 
 #include <mm.h>
+#include <mm/types.h>
 #include <string.h>
 #include <hal.h>
 #include <ke.h>
@@ -459,9 +460,6 @@ void MiInitializeBaseIdentityMapping();
 #endif
 
 // ===== Section & View Objects =====
-extern POBJECT_TYPE MmSectionObjectType;
-extern POBJECT_TYPE MmOverlayObjectType;
-extern POBJECT_TYPE MmViewObjectType;
 
 void MmDeleteSectionObject(void* ObjectV);
 
