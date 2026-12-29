@@ -65,5 +65,7 @@ BSTATUS OSSetSuspendedThread(HANDLE Handle, bool IsSuspended);
 
 BSTATUS OSSleep(int Milliseconds);
 
+CLIENT_ID PsGetCurrentThreadClientId();
+
 // TODO: Need I do anything more?
 #define PsTerminateThread() KeTerminateThread(1)

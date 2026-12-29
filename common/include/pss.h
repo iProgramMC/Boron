@@ -116,3 +116,10 @@ enum
 	FILE_STANDARD_OUTPUT,
 	FILE_STANDARD_ERROR
 };
+
+typedef struct
+{
+	uintptr_t ProcessId;
+	uintptr_t ThreadId;
+}
+CLIENT_ID, *PCLIENT_ID;
