@@ -110,7 +110,9 @@ REMOTE_PORT_VIEW, *PREMOTE_PORT_VIEW;
 
 typedef struct tagIPC_PORT IPC_PORT, *PIPC_PORT;
 
-typedef struct
+typedef struct tagIPC_MESSAGE_ITEM IPC_MESSAGE_ITEM, *PIPC_MESSAGE_ITEM;
+
+struct tagIPC_MESSAGE_ITEM
 {
 	LIST_ENTRY Entry;
 	void* PortContext;
@@ -118,8 +120,7 @@ typedef struct
 	PIPC_PORT SenderPort;
 	PORT_MESSAGE Header;
 	char Data[PORT_MAX_MESSAGE_LENGTH_DATA];
-}
-IPC_MESSAGE_ITEM, *PIPC_MESSAGE_ITEM;
+};
 
 static_assert(sizeof(IPC_MESSAGE_ITEM) == PORT_MAX_MESSAGE_LENGTH_TOTAL, "hey, fix it.");
 static_assert(sizeof(IPC_MESSAGE_ITEM_HEADER) + sizeof(PORT_MESSAGE_BUFFER) == PORT_MAX_MESSAGE_LENGTH_TOTAL, "hey, fix it.");

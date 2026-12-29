@@ -56,13 +56,14 @@ BSTATUS OSReplyPort(HANDLE PortHandle, PPORT_MESSAGE ReplyMessage)
 	{
 		ObDereferenceObject(ReplyThread);
 		ObDereferenceObject(Port);
-		return Status;
+		return STATUS_INSUFFICIENT_MEMORY;
 	}
 
 	ExAcquireFastMutex(&IpcLock, false);
 
 	// Check if the referred to thread has a reply pending.
-	if (ReplyThread->ReplyMessageId != CapturedReplyMessage.MessageId)
+	if (ReplyThread->ReplyMessageId != CapturedReplyMessage.MessageId ||
+		(ReplyThread->ReplyMessage && ReplyThread->ReplyMessage->Header.Type != IPC_MSG_REQUEST))
 	{
 		IpcFreeMessage(Message);
 		ExReleaseFastMutex(&IpcLock);
@@ -106,8 +107,8 @@ BSTATUS OSReplyPort(HANDLE PortHandle, PPORT_MESSAGE ReplyMessage)
 		Thread->IsReceivedMessageIdValid = false;
 	}
 
-	ExReleaseFastMutex(&IpcLock);
 	KeReleaseSemaphore(&ReplyThread->ReplySemaphore, 1, IPC_BOOST_LEVEL);
+	ExReleaseFastMutex(&IpcLock);
 
 	ObDereferenceObject(ReplyThread);
 	ObDereferenceObject(Port);
@@ -209,13 +210,14 @@ BSTATUS OSReplyWaitReceivePort(
 			if (RetainedPort) ObDereferenceObject(RetainedPort);
 			ObDereferenceObject(ReplyThread);
 			ObDereferenceObject(Port);
-			return Status;
+			return STATUS_INSUFFICIENT_MEMORY;
 		}
 
 		ExAcquireFastMutex(&IpcLock, false);
 
 		// Check if the referred to thread has a reply pending.
-		if (ReplyThread->ReplyMessageId != CapturedReplyMessage.MessageId)
+		if (ReplyThread->ReplyMessageId != CapturedReplyMessage.MessageId ||
+			(ReplyThread->ReplyMessage && ReplyThread->ReplyMessage->Header.Type != IPC_MSG_REQUEST))
 		{
 			IpcFreeMessage(Message);
 			ExReleaseFastMutex(&IpcLock);
@@ -237,6 +239,7 @@ BSTATUS OSReplyWaitReceivePort(
 		{
 			IpcFreeMessage(Message);
 			ExReleaseFastMutex(&IpcLock);
+			if (RetainedPort) ObDereferenceObject(RetainedPort);
 			ObDereferenceObject(ReplyThread);
 			ObDereferenceObject(Port);
 			return Status;
@@ -303,48 +306,105 @@ BSTATUS OSReplyWaitReceivePort(
 	Thread->ReceivedMessageId = Message->Header.MessageId;
 	Thread->IsReceivedMessageIdValid = true;
 
-	TRY
+	if (Message->Header.Type == IPC_MSG_CONNECTION_REQUEST)
 	{
-		if (Message->Header.Type == IPC_MSG_CONNECTION_REQUEST)
+		ASSERT(Message->Header.DataLength >= sizeof(IPC_CONNECTION_MESSAGE));
+
+		size_t ConnectionDataSize = Message->Header.DataLength - sizeof(IPC_CONNECTION_MESSAGE);
+		size_t BackupSize = Message->Header.DataLength;
+
+		// Mutate the data size before writing it back.  We hold the global IPC lock,
+		// so it should be fine.
+		Message->Header.DataLength = ConnectionDataSize;
+
+		Status = MmSafeCopy(
+			OutReceiveMessage,
+			&Message->Header,
+			sizeof(Message->Header),
+			KeGetPreviousMode(),
+			true // VerifyDest
+		);
+
+		Message->Header.DataLength = BackupSize;
+
+		if (FAILED(Status))
+			goto Cleanup;
+
+		if (ConnectionDataSize)
 		{
-			ASSERT(Message->Header.DataLength >= sizeof(IPC_CONNECTION_MESSAGE));
+			Status = MmSafeCopy(
+				OutReceiveMessage + 1,
+				Message->Data + sizeof(IPC_CONNECTION_MESSAGE),
+				ConnectionDataSize,
+				KeGetPreviousMode(),
+				true // VerifyDest
+			);
 
-			size_t ActualSize = Message->Header.DataLength - sizeof(IPC_CONNECTION_MESSAGE);
-
-			memcpy(OutReceiveMessage, &Message->Header, sizeof(Message->Header));
-			OutReceiveMessage->DataLength = ActualSize;
-
-			if (ActualSize) {
-				memcpy(OutReceiveMessage + 1, Message->Data + sizeof(IPC_CONNECTION_MESSAGE), ActualSize);
-			}
-
-			if (OutPortContext) {
-				*OutPortContext = NULL;
-			}
-
-			// Don't free the Message pointer.  It'll be used in OSAcceptConnectPort.
-			Message = NULL;
+			if (FAILED(Status))
+				goto Cleanup;
 		}
-		else if (Message->Header.Type != IPC_MSG_REPLY)
-		{
-			memcpy(OutReceiveMessage, &Message->Header, sizeof(Message->Header));
-			memcpy(OutReceiveMessage + 1, Message->Data, Message->Header.DataLength);
 
-			if (OutPortContext) {
-				*OutPortContext = Message->PortContext;
-			}
-		}
-		else
+		if (OutPortContext)
 		{
-			ASSERT(!"Not supposed to receive a reply message here");
+			Status = MmSafeCopy(
+				OutPortContext,
+				&Message->PortContext,
+				sizeof(void*),
+				KeGetPreviousMode(),
+				true // VerifyDest
+			);
+
+			if (FAILED(Status))
+				goto Cleanup;
+		}
+
+		// Don't free the Message pointer.  It'll be used in OSAcceptConnectPort.
+		Message = NULL;
+	}
+	else if (Message->Header.Type != IPC_MSG_REPLY)
+	{
+		Status = MmSafeCopy(
+			OutReceiveMessage,
+			&Message->Header,
+			sizeof(Message->Header),
+			KeGetPreviousMode(),
+			true
+		);
+
+		if (FAILED(Status))
+			goto Cleanup;
+
+		if (Message->Header.DataLength)
+		{
+			Status = MmSafeCopy(
+				OutReceiveMessage + 1,
+				Message->Data,
+				Message->Header.DataLength,
+				KeGetPreviousMode(),
+				true
+			);
+		}
+
+		if (FAILED(Status))
+			goto Cleanup;
+
+		if (OutPortContext)
+		{
+			Status = MmSafeCopy(
+				OutPortContext,
+				&Message->PortContext,
+				sizeof(void*),
+				KeGetPreviousMode(),
+				true // VerifyDest
+			);
 		}
 	}
-	CATCH_STATUS(STATUS_ACCESS_VIOLATION)
+	else
 	{
-		Status = STATUS_ACCESS_VIOLATION;
+		ASSERT(!"Not supposed to receive a reply message here");
 	}
-	OR_RETHROW;
 
+Cleanup:
 	ExReleaseFastMutex(&IpcLock);
 
 	if (Message != NULL) {
@@ -353,7 +413,7 @@ BSTATUS OSReplyWaitReceivePort(
 
 	if (RetainedPort) ObDereferenceObject(RetainedPort);
 	ObDereferenceObject(Port);
-	return STATUS_SUCCESS;
+	return Status;
 }
 
 BSTATUS OSReplyWaitReplyPort(

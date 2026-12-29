@@ -16,14 +16,6 @@ Author:
 // NOTE: Every buffer passed into an OUT PPORT_MESSAGE parameter should be of size
 // PORT_MAX_MESSAGE_LENGTH.  Prefer using a PORT_MESSAGE_BUFFER object.
 
-BSTATUS OSCreatePort(
-	PHANDLE OutPortHandle,
-	POBJECT_ATTRIBUTES ObjectAttributes
-)
-{
-	return STATUS_UNIMPLEMENTED;
-}
-
 BSTATUS OSListenPort(
 	HANDLE PortHandle,
 	PPORT_MESSAGE OutConnectionRequest,

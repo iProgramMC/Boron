@@ -16,6 +16,8 @@ Author:
 
 #include <ke/thread.h>
 
+typedef struct tagIPC_MESSAGE_ITEM IPC_MESSAGE_ITEM, *PIPC_MESSAGE_ITEM;
+
 typedef struct ETHREAD_tag
 {
 	KTHREAD Tcb;
@@ -32,7 +34,7 @@ typedef struct ETHREAD_tag
 
 	// LPC stuff
 	LIST_ENTRY ReplyChainEntry;
-	void* ReplyMessage; // actually PIPC_MESSAGE_CONTAINER
+	PIPC_MESSAGE_ITEM ReplyMessage;
 	uint32_t ReplyMessageId;
 	KSEMAPHORE ReplySemaphore;
 	bool IpcOnThreadExitCalled;
