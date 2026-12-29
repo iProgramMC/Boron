@@ -34,6 +34,7 @@ typedef struct ETHREAD_tag
 	LIST_ENTRY ReplyChainEntry;
 	void* ReplyMessage; // actually PIPC_MESSAGE_CONTAINER
 	uint32_t ReplyMessageId;
+	KSEMAPHORE ReplySemaphore;
 }
 ETHREAD, *PETHREAD;
 
