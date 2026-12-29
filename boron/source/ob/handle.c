@@ -214,6 +214,8 @@ BSTATUS ObOpenObjectByName(
 		&Object
 	);
 
+	ObDereferenceObject(InitialParseObject);
+
 	if (FAILED(Status))
 		return Status;
 
