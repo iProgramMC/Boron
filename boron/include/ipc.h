@@ -58,13 +58,6 @@ enum
 
 typedef struct
 {
-	HANDLE ProcessId;
-	HANDLE ThreadId;
-}
-CLIENT_ID, *PCLIENT_ID;
-
-typedef struct
-{
 	uint32_t Length;
 	uint16_t HeaderLength;
 	uint16_t Type;

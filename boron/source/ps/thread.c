@@ -296,3 +296,12 @@ BSTATUS OSSleep(int Milliseconds)
 	KeCancelTimer(Timer);
 	return Status;
 }
+
+CLIENT_ID PsGetCurrentThreadClientId()
+{
+	PETHREAD Thread = PsGetCurrentThread();
+	CLIENT_ID ClientId;
+	ClientId.ProcessId = Thread->Process->ProcessId;
+	ClientId.ThreadId = Thread->ThreadId;
+	return ClientId;
+}

@@ -73,3 +73,5 @@ BSTATUS OSSleep(int Milliseconds);
 
 // TODO: Need I do anything more?
 #define PsTerminateThread() KeTerminateThread(1)
+
+CLIENT_ID PsGetCurrentThreadClientId();
