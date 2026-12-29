@@ -14,8 +14,10 @@ Author:
 ***/
 #pragma once
 
+#include <pss.h>
 #include <ex/process.h>
 
+typedef struct ETHREAD_tag ETHREAD, *PETHREAD;
 typedef struct _OBJECT_ATTRIBUTES *POBJECT_ATTRIBUTES;
 
 PEPROCESS PsGetSystemProcess();
