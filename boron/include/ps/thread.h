@@ -29,6 +29,11 @@ typedef struct ETHREAD_tag
 	bool Initialized;
 
 	uint32_t ThreadId;
+
+	// LPC stuff
+	LIST_ENTRY ReplyChainEntry;
+	void* ReplyMessage; // actually PIPC_MESSAGE_CONTAINER
+	uint32_t ReplyMessageId;
 }
 ETHREAD, *PETHREAD;
 
@@ -64,6 +69,8 @@ BSTATUS OSTerminateThread(HANDLE Handle);
 BSTATUS OSSetSuspendedThread(HANDLE Handle, bool IsSuspended);
 
 BSTATUS OSSleep(int Milliseconds);
+
+CLIENT_ID PsGetThreadClientId(PETHREAD Thread);
 
 CLIENT_ID PsGetCurrentThreadClientId();
 

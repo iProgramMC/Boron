@@ -297,10 +297,15 @@ BSTATUS OSSleep(int Milliseconds)
 	return Status;
 }
 
-CLIENT_ID PsGetCurrentThreadClientId()
+CLIENT_ID PsGetThreadClientId(PETHREAD Thread)
 {
 	CLIENT_ID ClientId;
-	ClientId.ProcessId = (uintptr_t) PsGetCurrentProcess()->ProcessId;
-	ClientId.ThreadId = (uintptr_t) PsGetCurrentThread()->ThreadId;
+	ClientId.ProcessId = (uintptr_t) Thread->Process->ProcessId;
+	ClientId.ThreadId = (uintptr_t) Thread->ThreadId;
 	return ClientId;
+}
+
+CLIENT_ID PsGetCurrentThreadClientId()
+{
+	return PsGetThreadClientId(PsGetCurrentThread());
 }
