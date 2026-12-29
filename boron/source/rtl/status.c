@@ -96,6 +96,7 @@ static const char* const RtlpStatusCodes[] =
 
 	"The host closed the port before a connection could be created.",
 	"The message could not be created because the specified buffer is too long.",
+	"STATUS_INVALID_PORT_HANDLE",
 
 	"An attempt to execute an invalid instruction has occurred.",
 	"An attempt to perform an integer division by zero has occurred.",

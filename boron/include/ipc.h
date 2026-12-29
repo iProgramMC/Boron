@@ -51,6 +51,8 @@ enum
 	IPC_MSG_PORT_CLOSED,
 	// Indicates that the client was terminated unwillingly.
 	IPC_MSG_UNCLEAN_CLOSE,
+	// Indicates a connection request.
+	IPC_MSG_CONNECTION_REQUEST,
 };
 
 // If the port doesn't have a name associated with it.
@@ -117,6 +119,22 @@ REMOTE_PORT_VIEW, *PREMOTE_PORT_VIEW;
 
 // -------------end of public declarations-------------
 
+typedef struct tag_IPC_PORT_OBJECT IPC_PORT_OBJECT, *PIPC_PORT_OBJECT;
+
+typedef struct
+{
+	PORT_VIEW ClientPortView;
+	REMOTE_PORT_VIEW ServerPortView;
+	PMMSECTION SectionToMap;
+	PIPC_PORT_OBJECT ClientPort;
+}
+IPC_CONNECT_REQUEST_DATA, *PIPC_CONNECT_REQUEST_DATA;
+
+static_assert(
+	sizeof(IPC_CONNECTION_MESSAGE_DATA) < PORT_MAX_MESSAGE_LENGTH_DATA,
+	"Fix it!"
+);
+
 typedef struct
 {
 	LIST_ENTRY Entry;
@@ -143,8 +161,6 @@ typedef struct
 }
 IPC_PORT_MESSAGE_QUEUE, *PIPC_PORT_MESSAGE_QUEUE;
 
-typedef struct tag_IPC_PORT_OBJECT IPC_PORT_OBJECT, *PIPC_PORT_OBJECT;
-
 struct tag_IPC_PORT_OBJECT
 {
 	int Type;
@@ -160,6 +176,7 @@ struct tag_IPC_PORT_OBJECT
 	size_t ClientSectionSize;
 	size_t ServerSectionSize;
 	PEPROCESS SectionsMappedInProcess;
+	size_t MaxMessageLength;
 	PMMSECTION SharedSection;
 	FAST_MUTEX Mutex;
 	LIST_ENTRY ReplyChainHead;

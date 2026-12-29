@@ -26,19 +26,6 @@ BSTATUS OSListenPort(
 	return STATUS_UNIMPLEMENTED;
 }
 
-BSTATUS OSConnectPort(
-	PHANDLE OutPortHandle,
-	POBJECT_ATTRIBUTES PortName,
-	PPORT_VIEW InOutClientView,
-	PREMOTE_PORT_VIEW OutServerView,
-	size_t* OutMaxMessageLength,
-	bool AlertableWait,
-	int TimeoutMS
-)
-{
-	return STATUS_UNIMPLEMENTED;
-}
-
 BSTATUS OSAcceptConnectPort(
 	PHANDLE OutPortHandle,
 	void* PortContext,

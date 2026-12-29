@@ -39,12 +39,18 @@ void IpcFreeMessage(PIPC_PORT_MESSAGE Message)
 
 // Enqueues a message onto a message queue.
 // After this, the message queue object will acquire ownership of the message object.
-void IpcPushMessage(PIPC_PORT_MESSAGE Message, PIPC_PORT_MESSAGE_QUEUE MessageQueue)
+void IpcPushMessage(
+	PIPC_PORT_MESSAGE Message,
+	PIPC_PORT_MESSAGE_QUEUE MessageQueue,
+	PETHREAD CurrentThread
+)
 {
 	ExAcquireFastMutex(&MessageQueue->Mutex, false);
 
 	Message->Header.MessageId = ++MessageQueue->NextMessageId;
 	InsertTailList(&MessageQueue->MessageList, &Message->Entry);
+
+	CurrentThread->IpcReplyMessage = Message;
 
 	ExReleaseFastMutex(&MessageQueue->Mutex);
 	KeReleaseSemaphore(&MessageQueue->Semaphore, 1, IPC_BOOST_LEVEL);
