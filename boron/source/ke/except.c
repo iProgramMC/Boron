@@ -226,7 +226,15 @@ void KeOnPageFault(PKREGISTERS TrapFrame)
 
 #ifdef MUST_RETURN_FROM_HANDLER
 
-	KePrepareThrow(TrapFrame, FaultReason);
+	// TODO: DO NOT lose these.
+	DbgPrint("About to throw access violation exception.");
+	DbgPrint("Here are the details, because we're about to lose them. (for now)");
+	DbgPrint("Fault reason: %d - %s", FaultReason, RtlGetStatusString(FaultReason));
+	DbgPrint("Fault PC: %p", FaultPC);
+	DbgPrint("FaultAddress: %p", FaultAddress);
+	DbgPrint("FaultMode: %d", KeConvertHardwareFaultMode(FaultMode));
+
+	KePrepareThrow(TrapFrame, STATUS_ACCESS_VIOLATION);
 
 #else
 
