@@ -20,6 +20,7 @@ Author:
 #include <ps.h>
 #include <io.h>
 #include <tty.h>
+#include <ipc.h>
 
 //#define ENABLE_SYSCALL_TRACE
 
