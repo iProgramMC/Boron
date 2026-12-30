@@ -23,6 +23,7 @@ APPS := \
 	VideoTerminal \
 	TestHarness \
 	MinimalShell \
+	MouseTest \
 	Hello
 
 # Since I need to find freestanding C or C++ headers for this platform I can't compile these yet:
