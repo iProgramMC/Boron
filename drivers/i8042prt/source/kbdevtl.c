@@ -4,11 +4,11 @@
 
 Module name:
 	kbdevtl.c
-	
+
 Abstract:
 	This module implements the part of the i8042 keyboard device driver
 	that transforms raw PS/2 key codes into KBDEV key codes.
-	
+
 Author:
 	iProgramInCpp - 2 April 2024
 ***/
@@ -18,7 +18,7 @@ Author:
 const uint16_t KeyboardMap[] =
 {
 	KBDEV_KEY_NONE,
-	
+
 	// ROW 0
 	KBDEV_KEY_ESCAPE,
 	KBDEV_KEY_1,
@@ -34,7 +34,7 @@ const uint16_t KeyboardMap[] =
 	KBDEV_KEY_MINUS,
 	KBDEV_KEY_EQUALS,
 	KBDEV_KEY_BACKSPACE,
-	
+
 	// ROW 1
 	KBDEV_KEY_TAB,
 	KBDEV_KEY_Q,
@@ -50,7 +50,7 @@ const uint16_t KeyboardMap[] =
 	KBDEV_KEY_OEM_LEFT_BRACKET,
 	KBDEV_KEY_OEM_RIGHT_BRACKET,
 	KBDEV_KEY_ENTER,
-	
+
 	// ROW 2
 	KBDEV_KEY_LEFT_CONTROL,
 	KBDEV_KEY_A,
@@ -65,7 +65,7 @@ const uint16_t KeyboardMap[] =
 	KBDEV_KEY_OEM_SEMICOLON,
 	KBDEV_KEY_OEM_APOSTROPHE,
 	KBDEV_KEY_OEM_TILDE,
-	
+
 	// ROW 3
 	KBDEV_KEY_LEFT_SHIFT,
 	KBDEV_KEY_OEM_BACKSLASH,
@@ -79,7 +79,7 @@ const uint16_t KeyboardMap[] =
 	KBDEV_KEY_OEM_COMMA,
 	KBDEV_KEY_OEM_PERIOD,
 	KBDEV_KEY_OEM_SLASH,
-	
+
 	// MORE
 	KBDEV_KEY_RIGHT_SHIFT,
 	KBDEV_KEY_NUMBER_PAD_MULTIPLY,
@@ -122,25 +122,25 @@ uint16_t KbdTranslateToKbdevCode(uint16_t RawKeyCode)
 {
 	if (RawKeyCode == 0xFF)
 		return KBDEV_KEY_NONE;
-	
+
 	bool Release = RawKeyCode & 0x80;
 	bool Extended = (RawKeyCode & 0xFF00) == 0xE000;
 	RawKeyCode &= ~0x80;
-	
+
 	if (!Extended)
 	{
 		if (RawKeyCode >= ARRAY_COUNT(KeyboardMap)) {
 			DbgPrint("Unsupported key code %04x", RawKeyCode);
 			RawKeyCode = 0;
 		}
-		
+
 		uint16_t Code = KeyboardMap[RawKeyCode];
 		if (Release)
 			Code |= KBDEV_KEY_RELEASE;
-		
+
 		return Code;
 	}
-	
+
 	DbgPrint("Extended key code %04x not supported yet", RawKeyCode);
 	return KBDEV_KEY_NONE;
 }

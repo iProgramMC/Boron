@@ -4,11 +4,11 @@
 
 Module name:
 	i8042.c
-	
+
 Abstract:
 	This module implements support for the i8042
 	controller.
-	
+
 Author:
 	iProgramInCpp - 2 April 2024
 ***/
@@ -19,7 +19,7 @@ void SendByte(uint16_t Port, uint8_t Value)
 	// Stall while the input buffer is empty.
 	while (KePortReadByte(I8042_PORT_STATUS) & I8042_STATUS_INPUT_EMPTY)
 		KeSpinningHint();
-	
+
 	KePortWriteByte(Port, Value);
 }
 
@@ -28,7 +28,7 @@ uint8_t GetByte(uint16_t Port)
 	// Stall while the output buffer is full.
 	while (~KePortReadByte(I8042_PORT_STATUS) & I8042_STATUS_OUTPUT_FULL)
 		KeSpinningHint();
-	
+
 	return KePortReadByte(Port);
 }
 

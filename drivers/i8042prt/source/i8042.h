@@ -8,7 +8,7 @@ Module name:
 Abstract:
 	This module defines constants used by the
 	i8042prt PS/2 controller driver.
-	
+
 Author:
 	iProgramInCpp - 2 April 2024
 ***/
