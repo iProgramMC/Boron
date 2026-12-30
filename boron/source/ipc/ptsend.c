@@ -1,7 +1,33 @@
+/***
+	The Boron Operating System
+	Copyright (C) 2026 iProgramInCpp
+
+Module name:
+	ptsend.c
+
+Abstract:
+	TBA
+
+Author:
+	iProgramInCpp - 29 December 2026
+***/
 #include "ipci.h"
 #include <string.h>
 
 static uint32_t IpcpNextMessageId = 1;
+
+uint32_t IpcGetNextMessageId()
+{
+	uint32_t Id = IpcpNextMessageId++;
+
+	// never use a message ID of 0.
+	// note: this is safe since we have the IPC lock acquired.
+	if (IpcpNextMessageId == 0) {
+		IpcpNextMessageId = 1;
+	}
+
+	return Id;
+}
 
 BSTATUS IpcCopyMessageFromUser(
 	PIPC_MESSAGE_ITEM Message,
@@ -224,13 +250,7 @@ BSTATUS IpcRequestPortEx(
 	Message->PortContext = PortContext;
 	Message->ReplyToThread = NULL;
 	Message->SenderPort = ObReferenceObjectByPointer(Port);
-	Message->Header.MessageId = IpcpNextMessageId++;
-
-	// never use a message ID of 0.
-	// note: this is safe since we have the IPC lock acquired.
-	if (IpcpNextMessageId == 0) {
-		IpcpNextMessageId = 1;
-	}
+	Message->Header.MessageId = IpcGetNextMessageId();
 
 	// do not provide a message ID for this thread, because we aren't waiting for a reply.
 	Thread->ReplyMessageId = 0;

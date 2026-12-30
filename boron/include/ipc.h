@@ -47,6 +47,8 @@ enum
 	PORT_TYPE_CLIENT_COMMUNICATION
 };
 
+#define PORT_FLAG_NAMELESS (1 << 0)
+
 typedef struct
 {
 	uint8_t HeaderLength;
@@ -134,7 +136,7 @@ IPC_MESSAGE_QUEUE, *PIPC_MESSAGE_QUEUE;
 
 typedef struct
 {
-	int Dummy;
+	PIPC_PORT ClientPort;
 }
 IPC_CONNECTION_MESSAGE, *PIPC_CONNECTION_MESSAGE;
 
@@ -158,10 +160,21 @@ struct tagIPC_PORT
 	// Otherwise, is NULL.
 	PIPC_PORT ConnectedPort;
 
+	// Valid for PORT_TYPE_SERVER_COMMUNICATION, and only between
+	// OSAcceptConnectPort and OSCompleteConnectPort.
+	PETHREAD ClientThread;
+
+	// Valid for PORT_TYPE_SERVER_CONNECTION.  This is a strong reference
+	// to the owner process.
+	PEPROCESS ServerProcess;
+
 	IPC_MESSAGE_QUEUE MessageQueue;
 
 	// List of threads waiting for a reply.
 	LIST_ENTRY ReplyChainHead;
+
+	// Creator's client ID.
+	CLIENT_ID CreatorId;
 };
 
 #ifdef KERNEL

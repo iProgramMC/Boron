@@ -102,6 +102,7 @@ static const char* const RtlpStatusCodes[] =
 	"STATUS_INVALID_CLIENT_ID",
 	"STATUS_REPLY_MESSAGE_MISMATCH",
 	"STATUS_RECEIVE_UNSUCCESSFUL",
+	"STATUS_CONNECTION_REFUSED",
 
 	"An attempt to execute an invalid instruction has occurred.",
 	"An attempt to perform an integer division by zero has occurred.",

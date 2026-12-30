@@ -118,6 +118,15 @@ static BSTATUS PspInitializeThread(PETHREAD Thread, PEPROCESS Process, PKTHREAD_
 
 	Thread->ThreadId = AtFetchAdd(Process->NextThreadId, 1);
 
+	InitializeListHead(&Thread->ReplyChainEntry);
+	KeInitializeSemaphore(&Thread->ReplySemaphore, 0);
+
+	Thread->ReplyMessage = NULL;
+	Thread->ReplyMessageId = 0;
+	Thread->IpcOnThreadExitCalled = false;
+	Thread->IsReceivedMessageIdValid = false;
+	Thread->ReceivedMessageId = 0;
+
 	// Ready the thread.
 	if (!CreateSuspended)
 		KeReadyThread(&Thread->Tcb);

@@ -1,3 +1,16 @@
+/***
+	The Boron Operating System
+	Copyright (C) 2026 iProgramInCpp
+
+Module name:
+	ptreply.c
+
+Abstract:
+	TBA
+
+Author:
+	iProgramInCpp - 29 December 2026
+***/
 #include "ipci.h"
 #include <string.h>
 
@@ -405,6 +418,17 @@ BSTATUS OSReplyWaitReceivePort(
 	}
 
 Cleanup:
+	if (FAILED(Status) && Message && Message->Header.Type == IPC_MSG_CONNECTION_REQUEST)
+	{
+		// This connection request is associated with a thread, so de-associate it now.
+		PETHREAD ClientThread = Message->ReplyToThread;
+		ASSERT(ClientThread && ClientThread->ReplyMessage == Message);
+
+		ClientThread->ReplyMessage = NULL;
+		ClientThread->ReplyMessageId = 0;
+		KeReleaseSemaphore(&ClientThread->ReplySemaphore, 1, IPC_BOOST_LEVEL);
+	}
+
 	ExReleaseFastMutex(&IpcLock);
 
 	if (Message != NULL) {

@@ -1,3 +1,16 @@
+/***
+	The Boron Operating System
+	Copyright (C) 2026 iProgramInCpp
+
+Module name:
+	message.c
+
+Abstract:
+	TBA
+
+Author:
+	iProgramInCpp - 29 December 2026
+***/
 #include "ipci.h"
 
 PIPC_MESSAGE_ITEM IpcAllocateMessage()
@@ -33,4 +46,10 @@ void IpcFreeMessage(PIPC_MESSAGE_ITEM Message)
 	}
 
 	MmFreePool(Message);
+}
+
+void IpcInitializeMessageQueue(PIPC_MESSAGE_QUEUE MessageQueue)
+{
+	KeInitializeSemaphore(&MessageQueue->Semaphore, 0);
+	InitializeListHead(&MessageQueue->ReceiveHead);
 }

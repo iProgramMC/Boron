@@ -28,3 +28,7 @@ BSTATUS IpcCopyMessageToUser(
 	PIPC_MESSAGE_ITEM Message,
 	PPORT_MESSAGE ToMessage
 );
+
+void IpcInitializeMessageQueue(PIPC_MESSAGE_QUEUE MessageQueue);
+
+uint32_t IpcGetNextMessageId();

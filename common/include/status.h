@@ -111,6 +111,7 @@ enum
 	STATUS_INVALID_CLIENT_ID,
 	STATUS_REPLY_MESSAGE_MISMATCH,
 	STATUS_RECEIVE_UNSUCCESSFUL,
+	STATUS_CONNECTION_REFUSED,
 
 	// CPU execution error codes
 	STATUS_INVALID_INSTRUCTION,      // The program has attempted to execute an invalid instruction.
