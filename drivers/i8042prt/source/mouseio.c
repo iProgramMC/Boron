@@ -88,7 +88,7 @@ void MouAddPointerEvent(PIOCTL_POINTER_EVENT PointerEvent)
 		return;
 	}
 
-	memcpy(&MouPendingBuffer[MouPendingWriteHead], &PointerEvent, sizeof(IOCTL_POINTER_EVENT));
+	memcpy(&MouPendingBuffer[MouPendingWriteHead], PointerEvent, sizeof(IOCTL_POINTER_EVENT));
 	MouPendingWriteHead = NextHead;
 
 	KeReleaseSpinLock(&MouPendingBufferLock, Ipl);
@@ -116,6 +116,9 @@ void MouFinalizeDataPacket()
 	if (Flags & MOUSE_STAT_Y_SIGN) {
 		YMovement |= 0xFF00;
 	}
+
+	// for some reason, PS/2 mouse reports inputs upside down.
+	YMovement = -YMovement;
 
 	uint8_t Diff = Flags ^ LastFlags;
 
@@ -333,7 +336,7 @@ BSTATUS MouRead(
 
 	uint8_t* BufferBytes = Buffer;
 
-	for (size_t i = 0; i < Length; )
+	for (size_t i = 0; i < Length; i++)
 	{
 		bool NonBlock = (Flags & IO_RW_NONBLOCK) || ((Flags & IO_RW_NONBLOCK_UNLESS_EMPTY) && i != 0);
 
