@@ -172,13 +172,20 @@ int main(int ArgumentCount, char** ArgumentArray)
 			0    // ReadFlags
 		);
 
-		DbgPrint("Read the event ...");
-
 		if (FAILED(Status))
 		{
 			OSFPrintf(FILE_STANDARD_ERROR, "ERROR: Can't read from mouse: %s", RtlGetStatusString(Status));
 			return 1;
 		}
+
+		DbgPrint(
+			"Received Pointer Event  PID: %d  BID: %d  FLAGS: %02x  X: %d  Y: %d",
+			PointerEvent.PointerId,
+			PointerEvent.ButtonId,
+			PointerEvent.Flags,
+			PointerEvent.X,
+			PointerEvent.Y
+		);
 
 		// Pointer event received.
 		if (PointerEvent.ButtonId == BUTTON_ID_PRIMARY) {
@@ -201,6 +208,14 @@ int main(int ArgumentCount, char** ArgumentArray)
 		CGFillRectangle(
 			GraphicsContext,
 			TargetColor,
+			CursorX - 10, // X
+			CursorY - 10, // Y
+			20,  // Width
+			20   // Height
+		);
+		CGDrawRectangle(
+			GraphicsContext,
+			0xFFFFFF,
 			CursorX - 10, // X
 			CursorY - 10, // Y
 			20,  // Width
