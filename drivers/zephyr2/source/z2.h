@@ -199,6 +199,8 @@ extern uint32_t MtSensorHeight;
 extern volatile bool MtInitialized;
 extern volatile bool MtEmulatorMode;
 
+extern PDRIVER_OBJECT MtDriverObject;
+
 // I don't know what HBPP stands for, but this waits for the reply interrupt from
 // the controller and returns whatever it sends back.
 //
@@ -217,6 +219,10 @@ bool MtSetupMultitouchDevice();
 void MtRunMultitouch();
 
 bool MtCheckForEvents(bool Wait, int TimeoutMS);
+
+// I/O Interface
+BSTATUS MtCreateDeviceObject();
+void MtAddPointerEvent(PIOCTL_POINTER_EVENT PointerEvent);
 
 // Test
 void MtFillRectangle(uint32_t Color, int X, int Y, int Width, int Height);

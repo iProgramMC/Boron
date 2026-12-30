@@ -56,6 +56,8 @@ volatile int MtPendingAtnEvents;
 KEVENT MtPendingAtnEventsEvent;
 FAST_MUTEX MtPendingMutex;
 
+PDRIVER_OBJECT MtDriverObject;
+
 void MtDpcRoutine(PKDPC Dpc UNUSED, void* Context UNUSED, void* SA1 UNUSED, void* SA2 UNUSED)
 {
 	ASSERT(Dpc == &MtDpc);
@@ -303,9 +305,6 @@ BSTATUS ReadEntireFile(const char* Path, void** OutBuffer, size_t* OutSize, uint
 NO_RETURN
 static void MtMultitouchThread(UNUSED void* Context)
 {
-	LogMsg("Wait 15 seconds for multitouch initialization ...");
-	OSSleep(15 * 1000);
-
 	// TODO: wait for file systems to be mounted, first.
 	OSSleep(100);
 
@@ -348,8 +347,10 @@ bool MtSetupMultitouchThread()
 	return true;
 }
 
-BSTATUS DriverEntry(UNUSED PDRIVER_OBJECT Object)
+BSTATUS DriverEntry(PDRIVER_OBJECT Object)
 {
+	MtDriverObject = Object;
+
 	KeInitializeEvent(&MtPendingAtnEventsEvent, EVENT_NOTIFICATION, false);
 	KeInitializeDpc(
 		&MtDpc,
@@ -399,8 +400,16 @@ BSTATUS DriverEntry(UNUSED PDRIVER_OBJECT Object)
 
 	MtPowerMultitouch();
 
+	BSTATUS Status = MtCreateDeviceObject();
+	if (FAILED(Status))
+	{
+		LogMsg("Zephyr2: Cannot create multitouch device object: %s", RtlGetStatusString(Status));
+		return STATUS_UNLOAD;
+	}
+
 	if (!MtSetupMultitouchThread())
 	{
+		LogMsg("Zephyr2: Cannot create multitouch thread.");
 		return STATUS_UNLOAD;
 	}
 
