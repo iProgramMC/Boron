@@ -326,6 +326,10 @@ BSTATUS OSReplyWaitReceivePort(
 		size_t ConnectionDataSize = Message->Header.DataLength - sizeof(IPC_CONNECTION_MESSAGE);
 		size_t BackupSize = Message->Header.DataLength;
 
+		// Don't free the Message pointer.  It'll be used in OSAcceptConnectPort.
+		// (If OSAcceptConnectPort is never called, this'll get freed when the thread exits.)
+		Message = NULL;
+
 		// Mutate the data size before writing it back.  We hold the global IPC lock,
 		// so it should be fine.
 		Message->Header.DataLength = ConnectionDataSize;
@@ -370,9 +374,6 @@ BSTATUS OSReplyWaitReceivePort(
 			if (FAILED(Status))
 				goto Cleanup;
 		}
-
-		// Don't free the Message pointer.  It'll be used in OSAcceptConnectPort.
-		Message = NULL;
 	}
 	else if (Message->Header.Type != IPC_MSG_REPLY)
 	{
@@ -418,17 +419,6 @@ BSTATUS OSReplyWaitReceivePort(
 	}
 
 Cleanup:
-	if (FAILED(Status) && Message && Message->Header.Type == IPC_MSG_CONNECTION_REQUEST)
-	{
-		// This connection request is associated with a thread, so de-associate it now.
-		PETHREAD ClientThread = Message->ReplyToThread;
-		ASSERT(ClientThread && ClientThread->ReplyMessage == Message);
-
-		ClientThread->ReplyMessage = NULL;
-		ClientThread->ReplyMessageId = 0;
-		KeReleaseSemaphore(&ClientThread->ReplySemaphore, 1, IPC_BOOST_LEVEL);
-	}
-
 	ExReleaseFastMutex(&IpcLock);
 
 	if (Message != NULL) {
