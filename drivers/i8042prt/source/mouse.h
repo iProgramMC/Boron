@@ -24,6 +24,14 @@ Author:
 #define MOUSE_CMD_ENABLE_REPORT 0xF4
 #define MOUSE_CMD_GET_DEVICE_ID 0xF2
 
+#define MOUSE_STAT_LEFT_BUTTON   (1 << 0)
+#define MOUSE_STAT_RIGHT_BUTTON  (1 << 1)
+#define MOUSE_STAT_MIDDLE_BUTTON (1 << 2)
+#define MOUSE_STAT_X_SIGN        (1 << 4)
+#define MOUSE_STAT_Y_SIGN        (1 << 5)
+#define MOUSE_STAT_X_OVERFLOW    (1 << 6)
+#define MOUSE_STAT_Y_OVERFLOW    (1 << 7)
+
 extern IO_DISPATCH_TABLE MouDispatchTable;
 
 extern BSTATUS MouCreateDeviceObject();

@@ -223,6 +223,9 @@ BSTATUS KbdRead(
 
 	uint8_t* BufferBytes = Buffer;
 
+	// N.B. no need to unmap the pinned pages, they'll be unmapped automatically
+	// by the I/O manager.
+
 	for (size_t i = 0; i < Length; )
 	{
 		if (KbdFcbExtension->ReadingHighByte)

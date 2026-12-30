@@ -15,6 +15,7 @@ Author:
 #pragma once
 
 #include <stdint.h>
+#include <main.h>
 
 #define IOCTL_CODE(Class, Code) (((Class) << 16) | (Code))
 
@@ -236,6 +237,10 @@ enum
 //             pointer will not change. (e.g. if a device starts touching with finger #1, the
 //             touch won't suddenly be turned into finger #2 until after they release it.)
 //
+// ButtonId - The ID of the button being clicked.  1 is the main click button, 2 is the secondary
+//            click button, 3 and over are to be defined.  Touch panel devices will always use
+//            button ID 1.  ButtonId=0 means no button.
+//
 // Flags - List of flags that pertain to this pointer ID.
 //
 // X, Y - Either the delta movement, or the absolute position, of the pointer. In absolute
@@ -246,16 +251,21 @@ enum
 typedef struct
 {
 	uint8_t PointerId : 4;
-	uint8_t Spare0 : 4;
+	uint8_t ButtonId : 4;
 	uint8_t Flags;
 	int16_t X;
 	int16_t Y;
 }
+PACKED
 IOCTL_POINTER_EVENT, *PIOCTL_POINTER_EVENT;
 
 #define POINTER_RELEASE  0x01
 
 #define POINTER_ABSOLUTE 0x02
+
+#define BUTTON_ID_PRIMARY   1
+#define BUTTON_ID_SECONDARY 2
+#define BUTTON_ID_TERTIARY  3
 
 #define IO_MAX_POINTER_IDS 16
 
