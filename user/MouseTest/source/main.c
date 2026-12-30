@@ -185,14 +185,14 @@ int main(int ArgumentCount, char** ArgumentArray)
 			return 1;
 		}
 
-		DbgPrint(
+		/*DbgPrint(
 			"Received Pointer Event  PID: %d  BID: %d  FLAGS: %02x  X: %d  Y: %d",
 			PointerEvent.PointerId,
 			PointerEvent.ButtonId,
 			PointerEvent.Flags,
 			PointerEvent.X,
 			PointerEvent.Y
-		);
+		);*/
 
 		// Pointer event received.
 		if (PointerEvent.ButtonId == BUTTON_ID_PRIMARY) {
@@ -202,8 +202,14 @@ int main(int ArgumentCount, char** ArgumentArray)
 			RMBState = ~PointerEvent.Flags & POINTER_RELEASE;
 		}
 
-		CursorX += PointerEvent.X;
-		CursorY += PointerEvent.Y;
+		if (PointerEvent.Flags & POINTER_ABSOLUTE) {
+			CursorX = GraphicsContext->Width * PointerEvent.X / 32767;
+			CursorY = GraphicsContext->Height * PointerEvent.Y / 32767;
+		}
+		else {
+			CursorX += PointerEvent.X;
+			CursorY += PointerEvent.Y;
+		}
 
 		uint32_t TargetColor = (CurrentColor++);
 
