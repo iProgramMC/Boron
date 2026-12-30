@@ -4,7 +4,14 @@
 #include <cg/prims.h>
 
 const char* FramebufferName = "/Devices/FrameBuffer0";
+
+#if defined TARGET_I386 || defined TARGET_AMD64
 const char* MouseName = "/Devices/I8042PrtMouse";
+#elif defined TARGET_ARM
+const char* MouseName = "/Devices/ZephyrMultitouch";
+#else
+const char* MouseName = NULL;
+#endif
 
 PGRAPHICS_CONTEXT GraphicsContext;
 HANDLE MouseHandle;
