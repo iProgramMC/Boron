@@ -19,8 +19,15 @@ Author:
 #include <string.h>
 #include "i8042.h"
 
+#define MOUSE_CMD_RESET         0xFF
+#define MOUSE_CMD_SET_DEFAULTS  0xF6
+#define MOUSE_CMD_ENABLE_REPORT 0xF4
+#define MOUSE_CMD_GET_DEVICE_ID 0xF2
+
 extern IO_DISPATCH_TABLE MouDispatchTable;
 
 extern BSTATUS MouCreateDeviceObject();
 
 void MouInitializePart2();
+
+void MouProcessByte(uint8_t Data);
