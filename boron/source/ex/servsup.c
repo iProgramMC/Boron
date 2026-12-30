@@ -191,6 +191,10 @@ BSTATUS ExCreateObjectUserCall(
 		ObjectBodySize
 	);
 
+	if (ParentDirectory) {
+		ObDereferenceObject(ParentDirectory);
+	}
+
 	if (FAILED(Status))
 		goto Fail;
 
