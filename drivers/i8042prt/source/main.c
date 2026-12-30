@@ -18,6 +18,7 @@ Author:
 
 #include "i8042.h"
 #include "kbd.h"
+#include "mouse.h"
 
 PDRIVER_OBJECT I8042DriverObject;
 
@@ -54,19 +55,15 @@ BSTATUS InitializeDevice()
 
 	// Enable the keyboard port and translation
 	Config |= I8042_CONFIG_INT_PORT_1;
+	Config |= I8042_CONFIG_INT_PORT_2;
 	Config |= I8042_CONFIG_TRANSLATION;
-
-	// If port 2 was affected by our command, enable the interrupt for it.
-	if (Config & I8042_CONFIG_DISABLE_2)
-		Config |= I8042_CONFIG_INT_PORT_2;
 
 	WriteConfig(Config);
 
 	// Enable the ports.
 	SendByte(I8042_PORT_CMD, I8042_CMD_ENABLE_PORT_1);
 	if (Config & I8042_CONFIG_DISABLE_2)
-		//SendByte(I8042_PORT_CMD, I8042_CMD_ENABLE_PORT_2);
-		(void) 0;
+		SendByte(I8042_PORT_CMD, I8042_CMD_ENABLE_PORT_2);
 
 	// Allocate an interrupt for the keyboard.
 #ifdef TARGET_AMD64
@@ -86,7 +83,8 @@ BSTATUS InitializeDevice()
 #elif defined TARGET_I386
 
 	const KIPL IplKbd = IPL_DEVICES0;
-	const int VectorKbd = SYSTEM_IRQ(1);
+	const int VectorKbd = SYSTEM_IRQ(I8042_IRQ_KBD);
+	const int VectorMou = SYSTEM_IRQ(I8042_IRQ_MOU);
 
 	bool Restore = KeDisableInterrupts();
 
@@ -97,7 +95,13 @@ BSTATUS InitializeDevice()
 	// Initialize the keyboard.
 	KbdInitialize(VectorKbd, IplKbd);
 
+	// Initialize the mouse.
+	MouInitialize(VectorMou, IplMou);
+
 	KeRestoreInterrupts(Restore);
+
+	MouInitializePart2();
+
 	return STATUS_SUCCESS;
 }
 
@@ -118,6 +122,14 @@ BSTATUS DriverEntry(PDRIVER_OBJECT DriverObject)
 	if (FAILED(Status))
 	{
 		LogMsg("I8042prt: Cannot create keyboard device object.");
+		return Status;
+	}
+
+	// Create the device object for each device.
+	Status = MouCreateDeviceObject();
+	if (FAILED(Status))
+	{
+		LogMsg("I8042prt: Cannot create mouse device object.");
 		return Status;
 	}
 

@@ -35,6 +35,7 @@ Author:
 #define I8042_CMD_DISABLE_PORT_2 (0xA7)
 #define I8042_CMD_ENABLE_PORT_1  (0xAE)
 #define I8042_CMD_ENABLE_PORT_2  (0xA8)
+#define I8042_CMD_SWITCH_PORT_2  (0xD4)
 
 #define I8042_CONFIG_INT_PORT_1  (1 << 0)
 #define I8042_CONFIG_INT_PORT_2  (1 << 1)
@@ -49,6 +50,9 @@ Author:
 
 // kbd.c
 void KbdInitialize(int Vector, KIPL Ipl);
+
+// mouse.c
+void MouInitialize(int Vector, KIPL Ipl);
 
 // i8042.c
 void SendByte(uint16_t Port, uint8_t Value);
