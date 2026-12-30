@@ -144,6 +144,8 @@ extern uint32_t MtSensorHeight;
 
 extern volatile bool MtInitialized;
 
+extern PDRIVER_OBJECT MtDriverObject;
+
 // Utility function. Reads the entire contents of a file into a buffer.
 BSTATUS ReadEntireFile(const char* Path, void** OutBuffer, size_t* OutSize, uint32_t CreateOptions);
 
@@ -152,6 +154,10 @@ bool MtSetupMultitouchDevice();
 void MtRunMultitouch();
 
 bool MtCheckForEvents(bool Wait, int TimeoutMS);
+
+// I/O Interface
+BSTATUS MtCreateDeviceObject();
+void MtAddPointerEvent(PIOCTL_POINTER_EVENT PointerEvent);
 
 // Test
 void MtFillRectangle(uint32_t Color, int X, int Y, int Width, int Height);

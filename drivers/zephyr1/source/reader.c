@@ -26,44 +26,9 @@ static uint8_t TxPacket[1024];
 static uint8_t RxPacket[1024];
 
 #define MAX_FINGERS 16 // way more than the maximum
+
+static bool LastPressedState[MAX_FINGERS];
 static int LastX[MAX_FINGERS], LastY[MAX_FINGERS];
-
-static bool DrawLine = true;
-
-const uint32_t Colors[MAX_FINGERS] =
-{
-	0xFF0000,  // RED
-	0x00FF00,  // GREEN
-	0xFF0000,  // YELLOW
-	0xFF00FF,  // MAGENTA
-	0x00FFFF,  // CYAN
-	0xFFFFFF,  // WHITE
-	0x000000,  // BLACK
-	// padding...
-	0xFFFFFF,  // #7
-	0xFFFFFF,  // #8
-	0xFFFFFF,  // #9
-	0xFFFFFF,  // #10
-	0xFFFFFF,  // #11
-	0xFFFFFF,  // #12
-	0xFFFFFF,  // #13
-	0xFFFFFF,  // #14
-	0xFFFFFF,  // #15
-};
-
-void MtResetLastPosFinger(int FingerId)
-{
-	ASSERT(FingerId >= 0 && FingerId < MAX_FINGERS);
-	LastX[FingerId] = -1;
-	LastY[FingerId] = -1;
-}
-
-void MtResetLastPosAllFingers()
-{
-	for (int i = 0; i < MAX_FINGERS; i++) {
-		MtResetLastPosFinger(i);
-	}
-}
 
 bool MtReadFrameLength(size_t* OutLength)
 {
@@ -130,14 +95,12 @@ void MtProcessFrame(uint8_t* Frame, size_t Length)
 		return;
 	}
 
-	if (FrameHeader.FingerCount == 0)
-	{
-		DbgPrint("zephyr1: No fingers");
-		MtResetLastPosAllFingers();
-		return;
-	}
-
 	DbgPrint("zephyr1: %d fingers, timestamp %u", FrameHeader.FingerCount, FrameHeader.Timestamp);
+
+	bool FingersTouched[MAX_FINGERS];
+	for (int i = 0; i < MAX_FINGERS; i++) {
+		FingersTouched[i] = false;
+	}
 
 	uint8_t* FingerDataSrc = Frame + FrameHeader.HeaderLength;
 	for (int i = 0; i < FrameHeader.FingerCount; i++)
@@ -161,21 +124,46 @@ void MtProcessFrame(uint8_t* Frame, size_t Length)
 		);
 
 		ASSERT(MtSensorWidth != 0 && MtSensorHeight != 0);
-		int ActualX = FingerData.X * (int)MtFramebufferWidth() / (int)MtSensorWidth;
-		int ActualY = (MtSensorHeight - FingerData.Y) * (int)MtFramebufferHeight() / (int)MtSensorHeight;
+		FingersTouched[FingerData.Id] = true;
+		LastPressedState[FingerData.Id] = true;
 
-		int Id = FingerData.Id;
-		if (DrawLine) {
-			if (LastX[Id] == -1 || LastY[Id] == -1)
-				MtDrawLine(Colors[Id], ActualX, ActualY, ActualX, ActualY);
-			else
-				MtDrawLine(Colors[Id], LastX[Id], LastY[Id], ActualX, ActualY);
-		} else {
-			MtDrawLine(Colors[Id], ActualX, ActualY, ActualX, ActualY);
+		int ActualX = FingerData.X * (int)32767 / (int)MtSensorWidth;
+		int ActualY = (MtSensorHeight - FingerData.Y) * (int)32767 / (int)MtSensorHeight;
+
+		IOCTL_POINTER_EVENT PointerEvent;
+		PointerEvent.PointerId = FingerData.Id;
+		PointerEvent.ButtonId = BUTTON_ID_PRIMARY;
+		PointerEvent.Flags = POINTER_ABSOLUTE;
+		PointerEvent.X = ActualX;
+		PointerEvent.Y = ActualY;
+
+		LastX[FingerData.Id] = ActualX;
+		LastY[FingerData.Id] = ActualY;
+
+		MtAddPointerEvent(&PointerEvent);
+	}
+
+	for (int i = 0; i < MAX_FINGERS; i++)
+	{
+		if (FingersTouched[i]) {
+			// The finger was touched for this frame.
+			continue;
 		}
 
-		LastX[Id] = ActualX;
-		LastY[Id] = ActualY;
+		if (!LastPressedState[i]) {
+			// No need to send a release frame.
+			continue;
+		}
+
+		IOCTL_POINTER_EVENT PointerEvent;
+		PointerEvent.PointerId = FingerData.Id;
+		PointerEvent.ButtonId = BUTTON_ID_PRIMARY;
+		PointerEvent.Flags = POINTER_ABSOLUTE | POINTER_RELEASE;
+		PointerEvent.X = LastX[i];
+		PointerEvent.Y = LastY[i];
+		MtAddPointerEvent(&PointerEvent);
+
+		LastPressedState[i] = false;
 	}
 }
 
@@ -238,104 +226,27 @@ void MtReadMultitouchFrame()
 	MtOnFinishProcessingFrame();
 }
 
-void MtClearScreen()
-{
-	// clear screen
-	// ooo, red this time
-	HalDisplayString("\x1b[2J\x1b[H\x1b[41m");
-
-	MtFillRectangle(0x7F0000, 0, 0, MtFramebufferWidth(), MtFramebufferHeight());
-
-	LogMsg("Boron Multitouch test (Z1 mode)");
-	LogMsg("Press HOME to erase screen");
-	LogMsg("Press POWER to draw %s and clear", DrawLine?"dots":"lines");
-}
-
-HANDLE MtKeypadHandle;
-IO_STATUS_BLOCK MtIosb;
-
-void MtOpenKeypad()
-{
-	OBJECT_ATTRIBUTES Attributes;
-	Attributes.RootDirectory = HANDLE_NONE;
-	// there is no actual keyboard, it's just what I called ipodbtns for now
-	Attributes.ObjectName = "/Devices/I8042PrtKeyboard";
-	Attributes.ObjectNameLength = strlen(Attributes.ObjectName);
-	Attributes.OpenFlags = 0;
-
-	BSTATUS Status = OSCreateFile(
-		&MtKeypadHandle,
-		&Attributes,
-		&MtIosb,
-		0, // FileAttributes
-		0, // AllocationSize
-		IO_OPEN,
-		IO_FILE_ANY_TYPE,
-		NULL, // TargetName
-		0     // TargetNameLength
-	);
-
-	if (FAILED(Status))
-	{
-		LogMsg("Failed to open %s: %s", Attributes.ObjectName, RtlGetStatusString(Status));
-		MtKeypadHandle = HANDLE_NONE;
-	}
-}
-
-void MtListenForClearCommand()
-{
-	if (MtKeypadHandle == HANDLE_NONE)
-		return;
-
-	uint16_t Buffer = 0;
-	BSTATUS Status = OSReadFile(
-		&MtIosb,
-		MtKeypadHandle,
-		0, // ByteOffset
-		&Buffer,
-		sizeof Buffer,
-		IO_RW_NONBLOCK
-	);
-
-	if (IOFAILED(Status)) {
-		LogMsg("Failed to read from keypad: %s", RtlGetStatusString(Status));
-		return;
-	}
-
-	if (MtIosb.BytesRead != sizeof(uint16_t)) {
-		return;
-	}
-
-	// Home button is pressed?
-	if (Buffer == KBDEV_KEY_ENTER) {
-		MtClearScreen();
-	}
-	if (Buffer == KBDEV_KEY_P) {
-		DrawLine ^= 1;
-		MtClearScreen();
-	}
-}
-
 void MtRunMultitouch()
 {
-	MtInitializeTestDisplay();
-
-	MtClearScreen();
-
-	MtOpenKeypad();
-
 	while (true)
 	{
 		UNUSED bool Result;
 
-		MtListenForClearCommand();
-
 		Result = MtCheckForEvents(true, 33);
 		if (!Result)
 		{
-			// Didn't receive touch data in more than 33 ms, that means they probably
-			// moved the finger away from the device
-			MtResetLastPosAllFingers();
+			DbgPrint("Sending fake frame");
+			// send a fake frame with no fingers
+			MT_FRAME_HEADER FrameHeader;
+			memset(&FrameHeader, 0, sizeof(FrameHeader));
+
+			FrameHeader.Type = 0x43;
+			FrameHeader.FrameNum = 0;
+			FrameHeader.HeaderLength = sizeof(FrameHeader);
+			FrameHeader.FingerCount = 0;
+			FrameHeader.FingerDataLength = 1;
+
+			MtProcessFrame((uint8_t*) &FrameHeader, sizeof(FrameHeader));
 			continue;
 		}
 

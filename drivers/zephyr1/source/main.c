@@ -40,7 +40,7 @@ uint32_t MtCurNop;
 uint32_t MtSensorWidth;
 uint32_t MtSensorHeight;
 
-// TODO: The current driver is basically a rewrite of OpeniBoot's multitouch-z2.c driver.
+// TODO: The current driver is basically a rewrite of OpeniBoot's multitouch-z1.c driver.
 //
 // Its quality is very questionable.
 // It needs to be rewritten to fit better into the rest of the OS.
@@ -51,6 +51,8 @@ KDPC MtDpc;
 volatile int MtPendingAtnEvents;
 KEVENT MtPendingAtnEventsEvent;
 FAST_MUTEX MtPendingMutex;
+
+PDRIVER_OBJECT MtDriverObject;
 
 void MtDpcRoutine(PKDPC Dpc UNUSED, void* Context UNUSED, void* SA1 UNUSED, void* SA2 UNUSED)
 {
@@ -222,9 +224,6 @@ BSTATUS ReadEntireFile(const char* Path, void** OutBuffer, size_t* OutSize, uint
 NO_RETURN
 static void MtMultitouchThread(UNUSED void* Context)
 {
-	LogMsg("Wait 15 seconds for multitouch initialization ...");
-	OSSleep(15 * 1000);
-
 	// TODO: wait for file systems to be mounted, first.
 	OSSleep(100);
 
@@ -269,6 +268,8 @@ bool MtSetupMultitouchThread()
 
 BSTATUS DriverEntry(UNUSED PDRIVER_OBJECT Object)
 {
+	MtDriverObject = Object;
+
 	KeInitializeEvent(&MtPendingAtnEventsEvent, EVENT_NOTIFICATION, false);
 	KeInitializeDpc(
 		&MtDpc,
@@ -308,6 +309,13 @@ BSTATUS DriverEntry(UNUSED PDRIVER_OBJECT Object)
 	HalEnableGpioInterrupt(MT_ATN_INTERRUPT);
 
 	MtPowerMultitouch();
+
+	BSTATUS Status = MtCreateDeviceObject();
+	if (FAILED(Status))
+	{
+		LogMsg("Zephyr1: Cannot create multitouch device object: %s", RtlGetStatusString(Status));
+		return STATUS_UNLOAD;
+	}
 
 	if (!MtSetupMultitouchThread())
 	{
