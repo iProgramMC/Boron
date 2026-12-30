@@ -175,8 +175,6 @@ void MouFinalizeDataPacket()
 // NOTE: Called within a DPC context, so no races are possible.
 void MouProcessByte(uint8_t Data)
 {
-	//DbgPrint("I8042prt: Received byte: %02x   (active command: %02x)", Data, MouPendingCommand);
-
 	switch (MouPendingCommand)
 	{
 		case 0:

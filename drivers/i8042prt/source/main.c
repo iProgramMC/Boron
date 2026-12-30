@@ -54,16 +54,19 @@ BSTATUS InitializeDevice()
 		Config = ~Config;
 
 	// Enable the keyboard port and translation
+	// TODO: Only enable port 2 if needed
 	Config |= I8042_CONFIG_INT_PORT_1;
 	Config |= I8042_CONFIG_INT_PORT_2;
 	Config |= I8042_CONFIG_TRANSLATION;
+
+	Config &= ~I8042_CONFIG_DISABLE_1;
+	Config &= ~I8042_CONFIG_DISABLE_2;
 
 	WriteConfig(Config);
 
 	// Enable the ports.
 	SendByte(I8042_PORT_CMD, I8042_CMD_ENABLE_PORT_1);
-	if (Config & I8042_CONFIG_DISABLE_2)
-		SendByte(I8042_PORT_CMD, I8042_CMD_ENABLE_PORT_2);
+	SendByte(I8042_PORT_CMD, I8042_CMD_ENABLE_PORT_2);
 
 	// Allocate an interrupt for the keyboard.
 #ifdef TARGET_AMD64
@@ -83,6 +86,7 @@ BSTATUS InitializeDevice()
 #elif defined TARGET_I386
 
 	const KIPL IplKbd = IPL_DEVICES0;
+	const KIPL IplMou = IPL_DEVICES0;
 	const int VectorKbd = SYSTEM_IRQ(I8042_IRQ_KBD);
 	const int VectorMou = SYSTEM_IRQ(I8042_IRQ_MOU);
 
