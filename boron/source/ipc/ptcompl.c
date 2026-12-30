@@ -208,14 +208,15 @@ BSTATUS OSAcceptConnectPort(
 		// transferring our reference over to ServerPort.
 		ServerPort->ClientThread = ClientThread;
 		ClientThread = NULL;
+
+		ExReleaseFastMutex(&IpcLock);
 	}
 	else
 	{
+		ExReleaseFastMutex(&IpcLock);
 		IpcFreeMessage(Message);
 		Message = NULL;
 	}
-
-	ExReleaseFastMutex(&IpcLock);
 
 	ObDereferenceObject(ServerPort);
 

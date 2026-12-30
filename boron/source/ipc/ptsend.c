@@ -332,8 +332,8 @@ BSTATUS IpcRequestWaitReplyPortEx(
 	if (FAILED(Status))
 	{
 		DbgPrint("%s: Failed to determine dest queue: %s", __func__, RtlGetStatusString(Status));
-		IpcFreeMessage(Message);
 		ExReleaseFastMutex(&IpcLock);
+		IpcFreeMessage(Message);
 		return STATUS_PORT_DISCONNECTED;
 	}
 

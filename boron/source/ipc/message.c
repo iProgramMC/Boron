@@ -34,16 +34,40 @@ PIPC_MESSAGE_ITEM IpcAllocateMessage()
 void IpcFreeMessage(PIPC_MESSAGE_ITEM Message)
 {
 	// TBD
+	PETHREAD ThreadToDeref = NULL;
+	PIPC_PORT PortToDeref = NULL;
+	PIPC_PORT PortToDeref2 = NULL;
+
+	ExAcquireFastMutex(&IpcLock, false);
 
 	if (Message->ReplyToThread) {
-		ObDereferenceObject(Message->ReplyToThread);
+		ThreadToDeref = Message->ReplyToThread;
 		Message->ReplyToThread = NULL;
 	}
 
 	if (Message->SenderPort) {
-		ObDereferenceObject(Message->SenderPort);
+		PortToDeref = Message->SenderPort;
 		Message->SenderPort = NULL;
 	}
+
+	if (Message->Header.Type == IPC_MSG_CONNECTION_REQUEST)
+	{
+		PIPC_CONNECTION_MESSAGE ConnMessage = (void*) Message->Data;
+		if (ConnMessage->ClientPort)
+		{
+			PortToDeref2 = ConnMessage->ClientPort;
+			ConnMessage->ClientPort = NULL;
+		}
+	}
+
+	ExReleaseFastMutex(&IpcLock);
+
+	if (ThreadToDeref)
+		ObDereferenceObject(ThreadToDeref);
+	if (PortToDeref)
+		ObDereferenceObject(PortToDeref);
+	if (PortToDeref2)
+		ObDereferenceObject(PortToDeref2);
 
 	MmFreePool(Message);
 }

@@ -13,16 +13,10 @@ Author:
 ***/
 #include "ipci.h"
 
-void IpcDeletePort(void* ObjectV)
-{
-	PIPC_PORT Port = ObjectV;
-
-	(void) Port;
-}
-
 OBJECT_TYPE_INFO IpcPortObjectTypeInfo =
 {
 	.NonPagedPool = false,
-	.MaintainHandleCount = false,
-	.Delete = IpcDeletePort
+	.MaintainHandleCount = true,
+	.Delete = IpcDeletePort,
+	.Close = IpcClosePort,
 };

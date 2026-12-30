@@ -78,8 +78,8 @@ BSTATUS OSReplyPort(HANDLE PortHandle, PPORT_MESSAGE ReplyMessage)
 	if (ReplyThread->ReplyMessageId != CapturedReplyMessage.MessageId ||
 		(ReplyThread->ReplyMessage && ReplyThread->ReplyMessage->Header.Type != IPC_MSG_REQUEST))
 	{
-		IpcFreeMessage(Message);
 		ExReleaseFastMutex(&IpcLock);
+		IpcFreeMessage(Message);
 		ObDereferenceObject(ReplyThread);
 		ObDereferenceObject(Port);
 		return STATUS_REPLY_MESSAGE_MISMATCH;
@@ -95,8 +95,8 @@ BSTATUS OSReplyPort(HANDLE PortHandle, PPORT_MESSAGE ReplyMessage)
 
 	if (FAILED(Status))
 	{
-		IpcFreeMessage(Message);
 		ExReleaseFastMutex(&IpcLock);
+		IpcFreeMessage(Message);
 		ObDereferenceObject(ReplyThread);
 		ObDereferenceObject(Port);
 		return Status;
@@ -232,8 +232,8 @@ BSTATUS OSReplyWaitReceivePort(
 		if (ReplyThread->ReplyMessageId != CapturedReplyMessage.MessageId ||
 			(ReplyThread->ReplyMessage && ReplyThread->ReplyMessage->Header.Type != IPC_MSG_REQUEST))
 		{
-			IpcFreeMessage(Message);
 			ExReleaseFastMutex(&IpcLock);
+			IpcFreeMessage(Message);
 			if (RetainedPort) ObDereferenceObject(RetainedPort);
 			ObDereferenceObject(ReplyThread);
 			ObDereferenceObject(Port);
@@ -250,8 +250,8 @@ BSTATUS OSReplyWaitReceivePort(
 
 		if (FAILED(Status))
 		{
-			IpcFreeMessage(Message);
 			ExReleaseFastMutex(&IpcLock);
+			IpcFreeMessage(Message);
 			if (RetainedPort) ObDereferenceObject(RetainedPort);
 			ObDereferenceObject(ReplyThread);
 			ObDereferenceObject(Port);
@@ -448,5 +448,12 @@ BSTATUS OSReplyWaitReplyPort(
 )
 {
 	// TODO: Not needed for now.
+	DbgPrint("OSReplyWaitReplyPort: Unimplemented");
+
+	(void) PortHandle;
+	(void) InOutReplyMessage;
+	(void) Alertable;
+	(void) TimeoutMS;
+
 	return STATUS_UNIMPLEMENTED;
 }

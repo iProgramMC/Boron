@@ -32,3 +32,12 @@ BSTATUS IpcCopyMessageToUser(
 void IpcInitializeMessageQueue(PIPC_MESSAGE_QUEUE MessageQueue);
 
 uint32_t IpcGetNextMessageId();
+
+BSTATUS IpcRequestPort(
+	PIPC_PORT Port,
+	PPORT_MESSAGE RequestMessage
+);
+
+void IpcDeletePort(void* ObjectV);
+
+void IpcClosePort(void* ObjectV, int HandleCount);

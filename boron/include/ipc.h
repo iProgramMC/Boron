@@ -181,4 +181,72 @@ struct tagIPC_PORT
 
 bool IpcInitSystem();
 
+void IpcOnThreadExit(PETHREAD Thread);
+
 #endif
+
+BSTATUS OSCreatePort(
+	PHANDLE OutPortHandle,
+	POBJECT_ATTRIBUTES ObjectAttributes
+);
+
+BSTATUS OSConnectPort(
+	PHANDLE OutPortHandle,
+	POBJECT_ATTRIBUTES InPortName,
+	PPORT_VIEW InOutClientView,
+	PREMOTE_PORT_VIEW OutServerView
+);
+
+BSTATUS OSAcceptConnectPort(
+	PHANDLE OutPortHandle,
+	void* PortContext,
+	PPORT_MESSAGE ConnectionRequest,
+	bool AcceptConnection,
+	PPORT_VIEW InOutServerView,
+	PREMOTE_PORT_VIEW OutClientView
+);
+
+BSTATUS OSCompleteConnectPort(
+	HANDLE PortHandle
+);
+
+BSTATUS OSListenPort(
+	HANDLE PortHandle,
+	PPORT_MESSAGE OutConnectionRequest,
+	bool AlertableWait,
+	int TimeoutMS
+);
+
+BSTATUS OSRequestPort(
+	HANDLE PortHandle,
+	PPORT_MESSAGE RequestMessage
+);
+
+BSTATUS OSRequestWaitReplyPort(
+	HANDLE PortHandle,
+	PPORT_MESSAGE RequestMessage,
+	PPORT_MESSAGE OutReplyMessage,
+	bool AlertableWait,
+	int TimeoutMS
+);
+
+BSTATUS OSReplyPort(
+	HANDLE PortHandle,
+	PPORT_MESSAGE ReplyMessage
+);
+
+BSTATUS OSReplyWaitReceivePort(
+	HANDLE PortHandle,
+	void** OutPortContext,
+	PPORT_MESSAGE InReplyMessage,
+	PPORT_MESSAGE OutReceiveMessage,
+	bool AlertableWait,
+	int TimeoutMS
+);
+
+BSTATUS OSReplyWaitReplyPort(
+	HANDLE PortHandle,
+	PPORT_MESSAGE InOutReplyMessage,
+	bool Alertable,
+	int TimeoutMS
+);
