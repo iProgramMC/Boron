@@ -6,6 +6,15 @@
 extern "C" {
 #endif
 
+BSTATUS OSAcceptConnectPort(
+	PHANDLE OutPortHandle,
+	void* PortContext,
+	PPORT_MESSAGE ConnectionRequest,
+	bool AcceptConnection,
+	PPORT_VIEW InOutServerView,
+	PREMOTE_PORT_VIEW OutClientView
+);
+
 BSTATUS OSAllocateVirtualMemory(
 	HANDLE ProcessHandle,
 	void** BaseAddressInOut,
@@ -21,6 +30,17 @@ BSTATUS OSCheckIsValidHandle(HANDLE Handle);
 BSTATUS OSClose(HANDLE Handle);
 
 BSTATUS OSCloseAllUninheritableHandles();
+
+BSTATUS OSCompleteConnectPort(
+	HANDLE PortHandle
+);
+
+BSTATUS OSConnectPort(
+	PHANDLE OutPortHandle,
+	POBJECT_ATTRIBUTES InPortName,
+	PPORT_VIEW InOutClientView,
+	PREMOTE_PORT_VIEW OutServerView
+);
 
 #ifdef IS_BORON_DLL
 
@@ -42,6 +62,11 @@ BSTATUS OSCreateLink(HANDLE FileHandle, POBJECT_ATTRIBUTES DestinationPath);
 BSTATUS OSCreateMutex(PHANDLE OutHandle, POBJECT_ATTRIBUTES ObjectAttributes);
 
 BSTATUS OSCreatePipe(PHANDLE OutHandle, POBJECT_ATTRIBUTES ObjectAttributes, size_t BufferSize, bool NonBlock);
+
+BSTATUS OSCreatePort(
+	PHANDLE OutPortHandle,
+	POBJECT_ATTRIBUTES ObjectAttributes
+);
 
 #ifdef IS_BORON_DLL
 
@@ -127,6 +152,13 @@ BSTATUS OSGetTickFrequency(uint64_t* TickFrequency);
 
 BSTATUS OSGetVersionNumber(int* VersionNumber);
 
+BSTATUS OSListenPort(
+	HANDLE PortHandle,
+	PPORT_MESSAGE OutConnectionRequest,
+	bool AlertableWait,
+	int TimeoutMS
+);
+
 BSTATUS OSMapViewOfObject(
 	HANDLE ProcessHandle,
 	HANDLE MappedObject,
@@ -173,6 +205,40 @@ BSTATUS OSReadFile(PIO_STATUS_BLOCK Iosb, HANDLE Handle, uint64_t ByteOffset, vo
 BSTATUS OSReadVirtualMemory(HANDLE ProcessHandle, void* DestinationAddress, const void* SourceAddress, size_t ByteCount);
 
 BSTATUS OSReleaseMutex(HANDLE MutexHandle);
+
+BSTATUS OSReplyPort(
+	HANDLE PortHandle,
+	PPORT_MESSAGE ReplyMessage
+);
+
+BSTATUS OSReplyWaitReceivePort(
+	HANDLE PortHandle,
+	void** OutPortContext,
+	PPORT_MESSAGE InReplyMessage,
+	PPORT_MESSAGE OutReceiveMessage,
+	bool AlertableWait,
+	int TimeoutMS
+);
+
+BSTATUS OSReplyWaitReplyPort(
+	HANDLE PortHandle,
+	PPORT_MESSAGE InOutReplyMessage,
+	bool Alertable,
+	int TimeoutMS
+);
+
+BSTATUS OSRequestPort(
+	HANDLE PortHandle,
+	PPORT_MESSAGE RequestMessage
+);
+
+BSTATUS OSRequestWaitReplyPort(
+	HANDLE PortHandle,
+	PPORT_MESSAGE RequestMessage,
+	PPORT_MESSAGE OutReplyMessage,
+	bool AlertableWait,
+	int TimeoutMS
+);
 
 BSTATUS OSResetEvent(HANDLE EventHandle);
 

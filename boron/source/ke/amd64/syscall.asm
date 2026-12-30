@@ -19,16 +19,20 @@ bits 64
 ;%define ENABLE_SYSCALL_TRACE
 
 ; *** SYSTEM SERVICE TABLE ***
+extern OSAcceptConnectPort
 extern OSAllocateVirtualMemory
 extern OSCheckIsTerminalFile
 extern OSCheckIsValidHandle
 extern OSClose
 extern OSCloseAllUninheritableHandles
+extern OSCompleteConnectPort
+extern OSConnectPort
 extern OSCreateEvent
 extern OSCreateFileCall
 extern OSCreateLink
 extern OSCreateMutex
 extern OSCreatePipe
+extern OSCreatePort
 extern OSCreateProcess
 extern OSCreateTerminal
 extern OSCreateTerminalIoHandles
@@ -51,6 +55,7 @@ extern OSGetMappedFileHandle
 extern OSGetTickCount
 extern OSGetTickFrequency
 extern OSGetVersionNumber
+extern OSListenPort
 extern OSMapViewOfObject
 extern OSMoveFile
 extern OSOpenEvent
@@ -66,6 +71,11 @@ extern OSReadDirectoryEntries
 extern OSReadFile
 extern OSReadVirtualMemory
 extern OSReleaseMutex
+extern OSReplyPort
+extern OSReplyWaitReceivePort
+extern OSReplyWaitReplyPort
+extern OSRequestPort
+extern OSRequestWaitReplyPort
 extern OSResetEvent
 extern OSSeekFile
 extern OSSetCurrentPeb
@@ -155,6 +165,16 @@ KiSystemServiceTable:
 	dq OSCreateLink
 	dq OSQueryTimeOfDay
 	dq OSSetTimeOfDay
+	dq OSCreatePort
+	dq OSConnectPort
+	dq OSAcceptConnectPort
+	dq OSCompleteConnectPort
+	dq OSListenPort
+	dq OSRequestPort
+	dq OSRequestWaitReplyPort
+	dq OSReplyPort
+	dq OSReplyWaitReceivePort
+	dq OSReplyWaitReplyPort
 KiSystemServiceTableEnd:
 	nop
 

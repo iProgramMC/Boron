@@ -206,6 +206,16 @@ const void* const KiSystemServiceTable[] =
 	OSCreateLink,
 	OSQueryTimeOfDay,
 	OSSetTimeOfDay,
+	OSCreatePort,
+	OSConnectPort,
+	OSAcceptConnectPort,
+	OSCompleteConnectPort,
+	OSListenPort,
+	OSRequestPort,
+	OSRequestWaitReplyPort,
+	OSReplyPort,
+	OSReplyWaitReceivePort,
+	OSReplyWaitReplyPort,
 };
 
 #define KI_SYSCALL_COUNT ARRAY_COUNT(KiSystemServiceTable)
