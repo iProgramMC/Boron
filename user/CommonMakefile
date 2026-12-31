@@ -86,6 +86,9 @@ CXX_INCLUDES =
 ifeq ($(USE_FRIGG), yes)
 	CXX_INCLUDES += -I $(REPO_ROOT)/external/frigg/include
 endif
+ifeq ($(USE_CXX_SUPPORT), yes)
+	CXX_INCLUDES += -I $(REPO_ROOT)/user/libC++Support/include
+endif
 
 include $(REPO_ROOT)/tools/toolchain.$(TARGETL).mk
 
@@ -124,7 +127,7 @@ CFLAGS +=                   \
 # Internal C++ flags that should not be changed by the user.
 CXXFLAGS +=                 \
 	-fno-omit-frame-pointer \
-	-std=c++17              \
+	-std=c++20              \
 	-ffreestanding          \
 	-fno-stack-protector    \
 	-fno-stack-check        \
@@ -135,7 +138,7 @@ CXXFLAGS +=                 \
 	$(CXX_INCLUDES)         \
 	$(ARCH_CXXFLAGS)        \
 	$(ARCH_CFLAGS)
-	
+
 LDFLAGSBASE +=              \
 	-nostdlib               \
 	-z max-page-size=0x1000 \
@@ -164,6 +167,13 @@ else
 		# allocates within the first 1 MB, so here it is.
 		LDFLAGS += -Ttext-segment=0x00100000
 	endif
+endif
+
+ifeq ($(APP_NAME), libC++Support)
+else
+ifeq ($(USE_CXX_SUPPORT), yes)
+LDFLAGS += -lC++Support
+endif
 endif
 
 ifeq ($(INCLUDE_LIBBORON),no)
