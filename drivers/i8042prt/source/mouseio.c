@@ -1,6 +1,6 @@
 /***
 	The Boron Operating System
-	Copyright (C) 2024 iProgramInCpp
+	Copyright (C) 2026 iProgramInCpp
 
 Module name:
 	mouseio.c
