@@ -6,6 +6,7 @@ APP_NAME  = Desktop
 # DEBUG2 = no
 
 USE_FRIGG = yes
-LDFLAGS = -lflanterm -lC++Support
+USE_CXX_SUPPORT = yes
+LDFLAGS = -lflanterm
 
 include ../CommonMakefile

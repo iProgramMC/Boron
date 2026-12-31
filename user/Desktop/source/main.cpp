@@ -7,10 +7,9 @@
 #include <boron.h>
 #include <stdarg.h>
 #include <new>
-#include <frg/vector.hpp>
-#include <frg/std_compat.hpp>
+#include <frg_os.hpp>
 
-frg::vector<int, frg::stl_allocator> vc;
+brn::vector<int> vc;
 
 class RAIITest
 {
@@ -22,7 +21,7 @@ public:
 	~RAIITest() {
 		OSPrintf("RAIITest destructed: %s.\n", tag);
 	}
-	
+
 private:
 	const char* tag;
 };
@@ -39,15 +38,15 @@ int main(UNUSED int ArgumentCount, UNUSED char** ArgumentArray)
 	*x = 5;
 	OSPrintf("*x = %d\n", *x);
 	delete x;
-	
+
 	RAIITest t("Local");
 	vc.push(1);
 	vc.push(2);
 	vc.push(3);
-	
+
 	for (size_t i = 0; i < vc.size(); i++) {
 		OSPrintf("vc[i] = %d\n", vc[i]);
 	}
-	
+
 	return 0;
 }
