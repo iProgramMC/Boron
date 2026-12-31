@@ -13,6 +13,7 @@ Author:
 	iProgramInCpp - 2 December 2026
 ***/
 #include <ke.h>
+#include <ps.h>
 #include <string.h>
 
 #ifdef KeAddExceptionContext
@@ -50,6 +51,20 @@ PKEXCEPTION_CONTEXT KeFinishExceptionContext(bool Failure)
 {
 	PKTHREAD Thread = KeGetCurrentThread();
 
+#ifdef DEBUG
+	size_t ProcessId = 0;
+	const char* ProcessName = "[unknown]";
+
+	// TODO: Dependency violation.  Ke should not depend on something from Ps.
+	// However, this isn't *that* bad because we're about to crash anyway.
+	PEPROCESS CurrentProcess = PsGetCurrentProcess();
+	if (CurrentProcess)
+	{
+		ProcessId = CurrentProcess->ProcessId;
+		ProcessName = CurrentProcess->ImageName;
+	}
+#endif
+
 	if (Thread->ExceptionContextStack.Flink == &Thread->ExceptionContextStack)
 	{
 		if (Thread->ExceptionStatus == STATUS_ACCESS_VIOLATION)
@@ -57,10 +72,16 @@ PKEXCEPTION_CONTEXT KeFinishExceptionContext(bool Failure)
 			PACCESS_VIOLATION_PARAMETERS Parameters = &Thread->AccessViolationParameters;
 			KeCrash(
 				"Uncaught access violation exception\n"
+			#ifdef DEBUG
+				" * Faulting process: %zu (%s)\n"
+			#endif
 				" * Program counter:  %p\n"
 				" * Accessed address: %p\n"
 				" * Fault status:     %d (%s)\n"
 				" * Fault type:       %s (%s)",
+			#ifdef DEBUG
+				ProcessId, ProcessName,
+			#endif
 				Parameters->FaultPC,
 				Parameters->FaultAddress,
 				Parameters->FaultReason,
@@ -75,9 +96,15 @@ PKEXCEPTION_CONTEXT KeFinishExceptionContext(bool Failure)
 			uintptr_t* Parameters = Thread->ExceptionParameters;
 			KeCrash(
 				"Uncaught kernel mode exception %d (%s)\n"
+			#ifdef DEBUG
+				"Faulting process: %zu (%s)\n"
+			#endif
 				"Parameters: %p %p %p %p",
 				Thread->ExceptionStatus,
 				RtlGetStatusString(Thread->ExceptionStatus),
+			#ifdef DEBUG
+				ProcessId, ProcessName,
+			#endif
 				Parameters[0],
 				Parameters[1],
 				Parameters[2],
