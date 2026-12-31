@@ -196,7 +196,7 @@ void HalInitPmu()
 		HalPmuGpioChargerIdentifyDP = PMU_GPIO_CHARGER_IDENTIFY_DP_IPHONE;
 	}
 
-	HalPmuCreateTestThread();
+	//HalPmuCreateTestThread();
 }
 
 NO_RETURN
