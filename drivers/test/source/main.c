@@ -85,7 +85,7 @@ NO_RETURN void DriverTestThread(UNUSED void* Parameter)
 	//PerformProcessTest();
 	//PerformMutexTest();
 	//PerformBallTest();
-	//PerformFireworksTest();
+	PerformFireworksTest();
 	//PerformHandleTest();
 	//PerformApcTest();
 	//PerformRwlockTest();
@@ -104,7 +104,7 @@ NO_RETURN void DriverTestThread(UNUSED void* Parameter)
 	//PerformFs1Test();
 	//PerformPipeTest();
 	//PerformTwoThreadsTest();
-	PerformExceptionTest();
+	//PerformExceptionTest();
 
 	LogMsg(ANSI_GREEN "*** All tests have concluded." ANSI_RESET);
 	KeTerminateThread(0);
