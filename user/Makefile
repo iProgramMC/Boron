@@ -1,5 +1,15 @@
 # Boron application root makefile
 
+# Since I need to find freestanding C or C++ headers for this platform I can't compile these yet:
+NON_ARM_LIBRARIES =
+NON_ARM_PROGRAMS =
+
+ifneq ($(TARGET),ARM)
+	NON_ARM_LIBRARIES = libC++Support
+	NON_ARM_PROGRAMS = Desktop
+endif
+
+
 # Add your libraries applications to this list.
 # They will be built in this order - make sure to put libraries and
 # applications *after* what they depend on!
@@ -8,7 +18,7 @@ APPS := \
 	libboron \
 	libflanterm \
 	libCoreGraphics \
-	libC++Support \
+	$(NON_ARM_LIBRARIES) \
 	init \
 	test \
 	ls \
@@ -24,12 +34,8 @@ APPS := \
 	TestHarness \
 	MinimalShell \
 	MouseTest \
-	Hello
-
-# Since I need to find freestanding C or C++ headers for this platform I can't compile these yet:
-ifneq ($(TARGET),ARM)
-	APPS += Desktop
-endif
+	Hello \
+	$(NON_ARM_PROGRAMS)
 
 ### Do not modify below ###
 
